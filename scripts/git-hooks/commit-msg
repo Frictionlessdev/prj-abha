@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# commit-msg hook: every commit must reference a Plane/PRD work item id
+# (the external_id stored on the matching Plane work item, e.g. T2.4, WS6,
+# F3.1, D8.2, H-04 — see CLAUDE.md "Put the task ID in the commit message")
+# and the subject line must contain at least 3 words.
+set -euo pipefail
+
+msg_file="$1"
+subject="$(sed -n '1p' "$msg_file")"
+
+# Matches: WS0-WS10, WS-H; T/F/D<ws>.<n> with optional letter suffix
+# (T0.4a) or hyphenated letter suffix (T5.5-a, T0.4-b); H-01..H-99.
+id_pattern='(^|[^A-Za-z0-9])(WS-H|WS[0-9]{1,2}|[TFD][0-9]{1,2}\.[0-9]{1,2}[a-z]?(-[a-z])?|H-[0-9]{1,2})([^A-Za-z0-9]|$)'
+
+if ! printf '%s' "$subject" | grep -Eq "$id_pattern"; then
+  echo "commit-msg: rejected — no Plane work item id found in the subject line." >&2
+  echo "  Expected something like T2.4, WS6, F3.1, D8.2 or H-04 (the item's external_id in Plane)." >&2
+  echo "  Got: \"$subject\"" >&2
+  exit 1
+fi
+
+word_count=$(printf '%s' "$subject" | wc -w | tr -d ' ')
+if [ "$word_count" -lt 3 ]; then
+  echo "commit-msg: rejected — subject line has only $word_count word(s), minimum is 3." >&2
+  echo "  Got: \"$subject\"" >&2
+  exit 1
+fi
+
+exit 0
