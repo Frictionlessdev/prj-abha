@@ -1,0 +1,110 @@
+gather_requirement_context:
+  description: >
+    Read docs/Abha-PRD-v1.2.md and docs/CLAUDE-v1.2.md for Plane task {task_id}
+    ("{title}"). State the exact PRD requirement(s) (FR-.../NFR-.../ADR-...) this task
+    serves. If the task description leaves something unspecified that needs an outside
+    fact to resolve (a library's current API, a provider's current docs/limits), use
+    web_search to check it and cite what you found. Do not propose implementation
+    details - that is the Engineering Lead's job in the next step.
+
+    Before anything else, call plane_update_status on {task_id} with status
+    "in_progress" - this is the "work has started" signal. As your last action, call
+    plane_comment on {task_id} with a one-line summary of the requirement(s) you found.
+  expected_output: >
+    The specific PRD requirement id(s) this task serves, any outside facts checked via
+    web_search (with what was found), and anything the task description seems to go
+    beyond what the PRD actually asks for (or "none").
+  agent: product_manager
+
+draft_plan:
+  description: >
+    Read docs/CLAUDE-v1.2.md and docs/Abha-PRD-v1.2.md with the read_repo_file tool, and
+    take into account the Product Manager's requirement-grounding notes from
+    gather_requirement_context. Then draft a concrete implementation plan for Plane task
+    {task_id} ("{title}"):
+
+    Description: {description}
+    Acceptance criteria: {acceptance_criteria}
+    Definition of done: {dod}
+
+    Your plan must say exactly which files each of the Backend, Frontend and DevOps
+    engineers will touch (and explicitly say "nothing for you" for any engineer with no
+    work on this task), what the Test Engineer needs to cover (unit + integration, or
+    unit-only with a stated reason), and how the app stays deployable throughout. This
+    plan is a proposal - it does not authorize anyone to start.
+
+    As your last action (after the human approves this plan), call plane_comment on
+    {task_id} with a one-line summary of the plan you drafted.
+  expected_output: >
+    A short implementation plan broken into Backend / Frontend / DevOps / Testing
+    sections, each listing the specific files to add or change and why, plus an explicit
+    "nothing for you" note for any role with no work on this task.
+  agent: engineering_lead
+  human_input: true
+  context: [gather_requirement_context]
+
+implement_backend:
+  description: >
+    Using the approved plan from draft_plan, implement only the Backend section for
+    {task_id}. If that section says "nothing for you", do nothing and report that. Write
+    a unit test for every piece of new logic you add.
+
+    As your last action, call plane_comment on {task_id} summarizing what you did (or
+    that there was nothing for you).
+  expected_output: >
+    A list of files created/changed with a one-line reason for each, and confirmation
+    that `pnpm test` passes for the new code - or an explicit "no backend work on this
+    task" if the plan assigned none.
+  agent: backend_engineer
+  context: [draft_plan]
+
+implement_frontend:
+  description: >
+    Using the approved plan from draft_plan, implement only the Frontend section for
+    {task_id}. If that section says "nothing for you", do nothing and report that. Write
+    a unit test for every piece of new logic you add.
+
+    As your last action, call plane_comment on {task_id} summarizing what you did (or
+    that there was nothing for you).
+  expected_output: >
+    A list of files created/changed with a one-line reason for each, and confirmation
+    that `pnpm test` passes for the new code - or an explicit "no frontend work on this
+    task" if the plan assigned none.
+  agent: frontend_engineer
+  context: [draft_plan]
+
+implement_devops:
+  description: >
+    Using the approved plan from draft_plan, implement only the DevOps/infra section for
+    {task_id}. If that section says "nothing for you", do nothing and report that. Every
+    resource is Terraform, never a manual step.
+
+    As your last action, call plane_comment on {task_id} summarizing what you did (or
+    that there was nothing for you).
+  expected_output: >
+    A list of Terraform/CI files created or changed with a one-line reason for each, and
+    confirmation that `terraform validate`/`terraform plan` is clean - or an explicit
+    "no infra work on this task" if the plan assigned none.
+  agent: devops_engineer
+  context: [draft_plan]
+
+test_and_verify:
+  description: >
+    Review what implement_backend, implement_frontend and implement_devops actually did
+    for {task_id}. Write and run any unit or integration tests still missing per
+    docs/CLAUDE-v1.2.md's v1.3 rule. Confirm `pnpm ci` is green and `docker compose up`
+    still works. Produce the final report for this task: what shipped, what tests cover
+    it (unit and integration, named explicitly), pass/fail, and any gaps or follow-ups.
+
+    Then: call plane_comment on {task_id} with this final report. If - and only if -
+    everything passed with no gaps, call plane_update_status on {task_id} with status
+    "done". If anything failed or is incomplete, leave the status as "in_progress" and
+    say exactly what's missing in the comment instead - never mark something done that
+    isn't.
+  expected_output: >
+    A final report with sections: Summary, Files changed (by role), Tests added (unit +
+    integration, named), Verification results (pnpm ci / docker compose), and Gaps or
+    follow-ups (or "none").
+  agent: test_engineer
+  context: [implement_backend, implement_frontend, implement_devops]
+  output_file: reports/{task_id}.md
