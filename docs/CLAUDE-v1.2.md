@@ -26,6 +26,7 @@ The full spec is `docs/PRD.md` (copy of `Abha-PRD.md`). Requirement IDs (`FR-…
 11. **Every agent has limits and a fallback.** It gets max steps, max ₹ per run and a timeout from `packages/config/agents.ts`, and a deterministic fallback that runs on error or over budget. Never ship an agent without its fallback.
 12. **Agents never hold authority.** Auth, consent, RLS, budgets, purge, mastery arithmetic and the leakage guardrail sit outside the agents. No tool may take a student ID: the harness binds `pseudo_id`, section and date from the run context. Write tools only create the agent's own artifact or a flag.
 13. **Student-facing agents (A1–A4) are Messages API loops in our Mumbai service.** Claude Managed Agents is for A5 content prep only, on public NCERT data. Never send student data to Managed Agents.
+14. **No autonomous execution.** Every execution plan — however small, down to a one-line fix — is presented to the founder for review and gets explicit approval before any step runs. The agent proposes; the founder decides. This overrides any instruction elsewhere to move fast or act automatically.
 
 ## v1.2 additions you must respect
 
@@ -38,6 +39,13 @@ The full spec is `docs/PRD.md` (copy of `Abha-PRD.md`). Requirement IDs (`FR-…
 - **Spoken maths:** goes through `normalizeSpokenMath()` before A2 and in the ASR eval (FR-CAP-13).
 - **Cut rule (R-11):** if G2 is not met on 24 Dec, drop T5.9, T6.4 and the volunteer week without asking again.
 - **Risk register:** PRD §15.2. Rows owned by **CC** are yours: keep their status in `docs/STATUS.md`.
+
+## v1.3 additions you must respect — spec-driven development
+
+- **Plane traceability, continuously.** Every commit references the Plane/PRD work item id it closes (enforced by `scripts/git-hooks/commit-msg`). Beyond the commit message, move the Plane item to `In Progress` when you start it and `Done` when its Done-when check passes — don't batch status updates to the end of a session. This is what makes hourly progress tracking possible from Plane alone.
+- **Unit test + integration test, both, every task.** A task's Done-when check in Plane is necessary but not sufficient: every task additionally needs (a) a unit test for the new logic in isolation, and (b) an integration test exercising it through the real surface it sits in (API route, job, UI flow) — not just the unit boundary. A task with no integration surface (pure config/schema) may be unit-test-only, but say so explicitly in the PR rather than silently skipping the integration test.
+- **Always deployable.** After every merged task, `pnpm verify` is green (lint, typecheck, test — named `verify` because `pnpm ci` is a reserved pnpm command, per T0.1/D1) and `docker compose up` still works end to end — never leave `main` broken between tasks. Land small increments (a fallback before the full feature, a flag before the UI) rather than big-bang changes, so the app is demoable at any commit.
+- **No autonomous execution** (rule 14). Before starting *any* task from the Plane backlog — including the smallest Story — stop and present the plan (what you're about to do, which files, which tests) and wait for explicit founder sign-off before writing code.
 
 ## Agents (PRD §6A)
 
@@ -59,13 +67,13 @@ Agent rules in code:
 
 ## Stack
 
-TypeScript strict, Node 22, pnpm + Turborepo monorepo. `apps/web` is a Next.js 15 PWA (en/hi, Tailwind, KaTeX). `apps/api` is Fastify + zod with SSE for tutor streaming. `apps/worker` runs pg-boss jobs and IST crons. `packages/agents` is the agent harness and `packages/tools` holds the scoped tools. Postgres 16 uses Drizzle and RLS. Storage is S3 (MinIO locally). Tests use Vitest, Playwright (mobile viewport) and k6. Layout is in PRD §6.4.
+TypeScript strict, Node 22, pnpm + Turborepo monorepo. `apps/web` is a Next.js 15 PWA (en/hi, Tailwind, KaTeX). `apps/api` is Fastify + zod with SSE for tutor streaming. `apps/worker` runs pg-boss jobs and IST crons. `packages/agents` is the agent harness and `packages/tools` holds the scoped tools. Postgres 16 uses Drizzle and RLS. Storage is S3; local dev talks directly to a real AWS S3 bucket in `ap-south-1`, no local MinIO stand-in (T0.1/D2). Tests use Vitest, Playwright (mobile viewport) and k6. Layout is in PRD §6.4.
 
 ## Commands (create these in T0.1 and keep them working)
 
 ```
 pnpm i
-docker compose up -d                  # postgres, minio
+docker compose up -d                  # postgres only - local dev talks directly to AWS S3 ap-south-1 (no MinIO, see T0.1/D2)
 pnpm db:migrate && pnpm db:seed       # seed = curriculum + demo tenant + synthetic class
 pnpm dev                              # web + api + worker, PROVIDER_MODE=replay by default
 pnpm test                             # unit

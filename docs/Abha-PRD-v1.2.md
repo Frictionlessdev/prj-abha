@@ -553,7 +553,7 @@ sequenceDiagram
 | Hosting | Docker images; one small EC2 (or ECS Fargate) in `ap-south-1` running web, api, worker; Caddy for TLS | Keep it boring; ≈ ₹7–13k/month incl. DB |
 | Observability | pino logs → CloudWatch; Sentry with PII scrubbing | |
 | Testing | Vitest (unit), Playwright (e2e, mobile viewport), k6 (latency), eval runner (custom, §11) | |
-| Local dev | `docker compose` (Postgres, MinIO, api, worker, web); providers in `replay` mode by default | Zero-cost local loop |
+| Local dev | `docker compose` (Postgres, api, worker, web; local dev reaches a real AWS S3 bucket in `ap-south-1` directly, no MinIO — founder decision T0.1/D2, 10 Dec 2026); providers in `replay` mode by default; developable via VS Code Dev Containers (T0.1/D8) | Zero-cost local loop for compute; minimal S3 usage |
 
 ### 6.4 Repository layout
 
@@ -1215,7 +1215,7 @@ Size: S ≤ 1 day, M 2–3 days, L 4–6 days of agent+founder time. "Fixture-fi
 
 | ID | Task | Scope | Deps | Size | Done when |
 |---|---|---|---|---|---|
-| T0.1 | Monorepo scaffold (pnpm, Turborepo, TS strict, ESLint, Prettier, Vitest), CI (lint, typecheck, test), `docker compose` with Postgres + MinIO | `[PoC]` | none | S | `pnpm ci` green on an empty app set; compose up works |
+| T0.1 | Monorepo scaffold (pnpm, Turborepo, TS strict, ESLint, Prettier, Vitest), CI (lint, typecheck, test), `docker compose` with Postgres (local dev reaches AWS S3 `ap-south-1` directly, no MinIO — founder decision D2, 10 Dec 2026: MinIO's free Docker images are gone) | `[PoC]` | none | S | `pnpm verify` green on an empty app set (`pnpm ci` is a reserved pnpm command as of 2026, so the check script is named `verify` — founder decision D1, 10 Dec 2026); compose up works |
 | T0.2 | `packages/db`: Drizzle schema for §7, migrations, RLS policies, seed runner | `[PoC]` | T0.1 | M | Migrations apply; RLS tests skeleton runs |
 | T0.3 | `packages/contracts`: zod schemas §8.5–8.6, API DTOs, JSON-schema export, fixtures for each schema | `[PoC]` | T0.1 | S | Fixtures validate; types exported |
 | T0.4a | *v1.2* Mock gateway and fixture providers (LLM, ASR, TTS) that return contract-valid fixtures; `packages/contracts` frozen (R-10) | `[PoC]` | T0.3 | S | Lanes B, E and I run their tests on mocks by Wed 2 Dec |

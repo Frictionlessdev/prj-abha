@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable corepack (pnpm version from packageManager)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm i --frozen-lockfile
+
+      - name: Verify (lint -> typecheck -> test)
+        run: pnpm verify
+
+  compose:
+    name: compose
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Start postgres and wait for healthy
+        run: docker compose up -d --wait postgres
+
+      - name: Check postgres is reachable
+        run: |
+          docker compose exec -T postgres pg_isready -U postgres -d abha
+          docker compose exec -T postgres psql -U postgres -d abha -v ON_ERROR_STOP=1 -c 'SELECT 1;'
+
+      - name: S3 round-trip check (skipped in CI)
+        run: echo "Skipping 'pnpm s3:check' in CI - it runs locally only against prj-abha-s3-dev using an AWS SSO session (decision Q2). CI has no AWS credentials."
+
+      - name: Show compose logs on failure
+        if: failure()
+        run: docker compose logs postgres
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
