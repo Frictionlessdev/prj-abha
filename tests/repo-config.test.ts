@@ -36,12 +36,17 @@ describe('repo config guard (T0.1)', () => {
     expect(verify).not.toMatch(/;|\|\|/);
   });
 
-  it.each(['db:migrate', 'db:seed', 'e2e', 'eval', 'demo:reset', 'dev'])(
+  it.each(['e2e', 'eval', 'demo:reset', 'dev'])(
     'placeholder "%s" routes through scripts/placeholder.ts with its own name (D4/Q4)',
     (name) => {
       expect(scripts[name]).toBe(`tsx scripts/placeholder.ts ${name}`);
     },
   );
+
+  it('db:migrate and db:seed are real commands now that T0.2 implemented packages/db', () => {
+    expect(scripts['db:migrate']).toBe('pnpm --filter @abha/db migrate');
+    expect(scripts['db:seed']).toBe('pnpm --filter @abha/db seed');
+  });
 
   it('prepare wires the commit-msg hook via core.hooksPath (D3)', () => {
     expect(scripts.prepare).toBe('git config core.hooksPath scripts/git-hooks');

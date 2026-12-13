@@ -7,8 +7,6 @@ import {
 } from './placeholder.js';
 
 const EXPECTED: Record<string, string> = {
-  'db:migrate': 'T0.2',
-  'db:seed': 'T0.2',
   e2e: 'T9.1',
   eval: 'T9.1',
   'demo:reset': 'T8.2',
@@ -24,7 +22,7 @@ function run(command?: string): { code: number; stderr: string } {
 }
 
 describe('placeholder runner (D4/Q4)', () => {
-  it('maps exactly the six placeholder commands to their owning tasks', () => {
+  it('maps exactly the four remaining placeholder commands to their owning tasks', () => {
     expect({ ...PLACEHOLDER_OWNERS }).toEqual(EXPECTED);
   });
 

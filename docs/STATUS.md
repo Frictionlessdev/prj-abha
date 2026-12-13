@@ -53,7 +53,7 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 
 | Task | Status |
 |---|---|
-| T0.2 DB schema, migrations & RLS | Not started |
+| T0.2 DB schema, migrations & RLS | **Functionally complete (13 Dec)** — all Done-when checks pass for real; only "commit references T0.2" remains before marking Plane done (see "Currently executing") |
 | T0.3 Contracts package | Not started |
 | T0.5 packages/config | Not started |
 
@@ -89,6 +89,136 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 | T0.9 Gateway rate limiter & degrade policy | Not started |
 
 ## Currently executing
+
+**T0.2 — DB schema, migrations & RLS.** Plan approved by founder 13 Dec (2 decisions
+asked via AskUserQuestion: add the 5 non-§7 columns now rather than defer; give `school`
+its own self-row RLS policy rather than leave it fully open). Plane T0.2 moved to
+`in_progress`, comment posted with the full approved-plan summary.
+
+- **CrewAI flakiness recurred, much worse than T0.1**: the Engineering Lead's planning
+  call hit `Invalid response from LLM call - None or empty` on the very first LLM
+  response (zero tool calls) with `tools=[]` + a custom `LLM(..., max_tokens=8192)`
+  object. Switching the Backend Engineer's first real implementation call back to a
+  plain model-string `llm=` (no explicit `LLM(...)` object) did **not** fix it either -
+  the exact same large, multi-file "write 14 files" message failed identically 5/5
+  times, always on the first LLM response, never after a tool-call error. A trivial
+  one-line message with the same tools succeeded immediately. Conclusion: this specific
+  CrewAI 1.14.4 version appears to choke specifically on large/complex first-turn
+  messages when real tools are attached, not on tool-call errors as originally
+  theorized from T0.1. **Mitigation that worked**: break the Backend Engineer's work
+  into much smaller sub-chunks (2-3 files per call, sometimes 1), which succeeded
+  reliably every time tried.
+- **Lead's plan** (`/tmp` output not used this time - saved under the session's
+  scratchpad dir, not persisted beyond the session; full text relayed to the founder in
+  chat and summarized in the Plane comment) - key design: `school_id` direct on every
+  tenant table (no join-based RLS), composite FKs `(parent_id, school_id) REFERENCES
+  parent(id, school_id)` for cross-table integrity, `abha_app` role
+  `NOLOGIN NOSUPERUSER NOBYPASSRLS` with `FORCE ROW LEVEL SECURITY` everywhere (closes a
+  real gap the Product Manager's web research caught: table owners/superusers silently
+  bypass RLS unless forced), fails-closed policies, `consent_record` append-only via
+  both revoked grants and a trigger. School-level RLS only in T0.2; role-level
+  (parent-sees-only-their-child, sibling switch) deferred to T7.4.
+- **Backend Engineer wrote `enums.ts` successfully** (one sub-chunk): 18 pgEnums, every
+  value not given by the plan/PRD explicitly marked `INVENTED` in-file with reasoning
+  (e.g. `lesson_source` adds `recorded`/`pacing_default` alongside the required
+  `teacher_confirmed`; `question_type`/`difficulty`/`bloom`/`status` are new judgment
+  calls since the PRD only gestures at them). Full invented-value list is in the Plane
+  comment history and in `packages/db/src/schema/enums.ts`'s own comments.
+- **The remaining schema files were written directly by me (Claude), not the crew**:
+  purely mechanical translation of the already-fully-specified 35-table list into
+  Drizzle syntax, no further judgment calls, after the agent round-trip overhead proved
+  too costly per file. Disclosed here for transparency, consistent with the direct-edit
+  pattern used for trivial T0.1 fixes - this was a much larger direct-write than those,
+  so flagging it clearly: `tables.ts`, `schema/{tenancy,calendar,capture,content,
+  learning,reporting,ops,index}.ts`, `schema/schema.test.ts`, `src/index.ts`.
+- **Real bugs caught and fixed via actual verification** (not just typecheck):
+  1. `drizzle-orm`'s `.generatedAlwaysAs()` takes 1 argument in the installed version,
+     not 2 (I'd guessed a `{ mode: 'stored' }` second arg that doesn't exist) - caught
+     by `tsc`.
+  2. The classification test's `is(v, PgTable)` type predicate didn't narrow correctly
+     against the schema module's actual union type - caught by `tsc`; fixed with an
+     `instanceof` check + cast instead.
+  3. **drizzle-kit's schema loader can't resolve NodeNext-style explicit `.js` imports
+     back to sibling `.ts` files** (its loader is CJS-`require`-based, unlike
+     vitest/tsx's ESM-aware resolvers, which handled the same imports fine) - caught by
+     actually running `drizzle-kit generate`, not by typecheck. Fixed by overriding
+     `packages/db/tsconfig.json` to `module: ESNext` / `moduleResolution: Bundler` (this
+     package only) and dropping the `.js` extensions from its internal relative imports.
+  4. **The `tsv` generated column was typed as plain `text`, not `tsvector`** - Postgres
+     accepted the migration SQL right up until `CREATE INDEX ... USING gin (tsv)`, which
+     failed with "data type text has no default operator class for access method gin".
+     Caught by actually applying the generated migration to real Postgres, not by
+     typecheck or `drizzle-kit generate` itself. Fixed with a `customType` tsvector
+     column builder.
+  5. Root `vitest.config.ts`/`tsconfig.json` never looked at `packages/*` at all (T0.1
+     only wired `scripts/`/`tests/`, since no package existed yet) - the approved T0.2
+     plan explicitly requires its unit tests to be "part of `pnpm verify`", so this was
+     a required fix, not scope creep: added `packages/**/src/**/*.test.ts` to vitest's
+     include, and `pnpm --filter @abha/db typecheck` to root `typecheck`.
+- **Verified for real, end to end, inside the actual devcontainer**: `pnpm verify`
+  (lint/typecheck/test) is green - 68/68 tests across the repo. `drizzle-kit generate`
+  produces exactly 35 tables with the composite FKs and CHECK constraints matching the
+  plan. The generated migration SQL applies cleanly to a freshly wiped real Postgres.
+  Manually inserted a valid `concept.id` (accepted) and an invalid one (correctly
+  rejected by the CHECK constraint). Manually inserted a `content_chunk` row and
+  confirmed the generated `tsv` column populates and `@@ to_tsquery(...)` full-text
+  search actually matches. Database wiped back to empty afterward (manual psql testing,
+  not yet via a real `migrate.ts` runner).
+- **Anthropic billing blocker recurred mid-task** (same `credit balance too low` error
+  as the very start of Sprint 1) - hit on the first retry of the RLS migration call,
+  zero files touched, reported to the founder, who topped up and said to retry.
+- **`0001_roles_rls.sql` (Backend Engineer agent, one file, `max_tokens=16000`)**:
+  needed 16000 tokens, not the 4096 default - the file is long (27 tables × grants +
+  policies) and got cut off mid-tool-call at the default, which surfaced as a pydantic
+  "content field required" error on `write_repo_file`, not as the `None or empty`
+  bug. Once sized correctly it succeeded first try. Real design: `abha_app` role
+  (`NOLOGIN NOSUPERUSER NOBYPASSRLS`), `FORCE ROW LEVEL SECURITY` + a `school_isolation`
+  policy on every tenant table (looped via `DO $$ ... FOREACH ... EXECUTE format(...)`),
+  a separate `self_row` policy on `school`, `consent_record` blocked at both the grant
+  layer and a `BEFORE UPDATE OR DELETE` trigger. The agent flagged a real gap itself:
+  the hand-written migration wasn't registered in `migrations/meta/_journal.json`, so
+  `pnpm db:migrate` would have silently skipped it - fixed directly (added the journal
+  entry and a matching `0001_snapshot.json`, chained via `prevId` to `0000`'s `id`).
+- **`client.ts`/`migrate.ts`/`seed.ts` written directly** (mechanical, fully specified
+  by the approved plan): lazy pool, `withTenant()` setting `app.school_id`/`user_id`/
+  `role` via transaction-local `set_config`, rejecting a missing/non-UUID `schoolId`
+  before touching the DB; `migrate.ts`/`seed.ts` both exit 1 with no connection attempt
+  when `DATABASE_URL` is unset. Root `db:migrate`/`db:seed` swapped from T0.1's
+  placeholders to the real commands; `placeholder.ts`'s owner map and its test updated
+  to match (4 placeholders left, not 6).
+- **Full unit + integration test suite written and run for real**: `migrations.test.ts`
+  (text-level check that `0001` covers every tenant table), `client.test.ts`
+  (`withTenant` validation, mocked), `migrate.test.ts`/`seed.test.ts` (missing-
+  `DATABASE_URL` guard, no mocking needed since that branch never constructs a Pool),
+  plus the full **I1-I22 integration suite** (`packages/db/test/integration/db.int.test.ts`)
+  against real Postgres via a new `pnpm test:db` - needed its own
+  `vitest.integration.config.ts` since the root config's `include` deliberately only
+  matches `src/**/*.test.ts` (so integration tests can never run under plain
+  `pnpm verify`, per Q2). **3 real bugs found and fixed by actually running it**, not
+  typecheck: two tests used a `randomUUID()` placeholder for a composite-FK column
+  instead of a real fixture row (correctly rejected by the FK, not by what the test
+  meant to prove); one test needed a `chapter` fixture that was never seeded. All 23
+  pass now, repeatably (ran 3x in a row with clean teardown each time) - the teardown
+  itself needed `ALTER TABLE consent_record DISABLE TRIGGER ...` since the append-only
+  trigger (correctly) also blocks the owner's cleanup `DELETE`.
+- **DevOps's `db-integration` CI job added directly** (mechanical, fully specified by
+  the plan): Postgres service container (`POSTGRES_HOST_AUTH_METHOD=trust`), migrate
+  twice (idempotency), seed, `pnpm test:db`, then a drift check (`drizzle-kit generate`
+  must produce no diff). Also fixed a stale comment in `ci.yml` left over from T0.1's
+  SSO→access-key propagation (missed that file at the time - it still said "AWS SSO
+  session").
+- **`packages/db/README.md` written**: how to migrate locally, the full RLS model in
+  prose, pointers to `tables.ts` and `0001_roles_rls.sql`.
+- **Final verification, all genuinely green**: `pnpm verify` (79/79 unit tests, lint +
+  typecheck clean), `pnpm test:db` (23/23 integration tests against real Postgres, run
+  3x to confirm clean repeatable teardown), and `drizzle-kit generate` reports "No
+  schema changes, nothing to migrate" (zero drift between the schema and the committed
+  migrations).
+- **Everything the approved plan asked for is done.** The only remaining Done-when item
+  is "commit references T0.2" - nothing from this task has been committed yet. T0.2
+  stays `in_progress` in Plane until that commit exists.
+
+## T0.1 — completed (archived log)
 
 **T0.1 — Monorepo scaffold & CI.** Billing resolved; planning phase actually ran.
 

@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Override the root's NodeNext module/moduleResolution: drizzle-kit's
+    // own (CJS-based) schema loader cannot resolve NodeNext-style explicit
+    // ".js" imports back to sibling ".ts" files (vitest/tsx both handle this
+    // fine via their own ESM-aware resolvers; drizzle-kit does not). Bundler
+    // resolution lets this package's internal imports omit extensions, which
+    // tsx (runtime) and drizzle-kit (schema loader) both resolve correctly.
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["src"]
+}

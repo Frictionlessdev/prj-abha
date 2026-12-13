@@ -50,7 +50,7 @@ jobs:
           docker compose exec -T postgres psql -U postgres -d abha -v ON_ERROR_STOP=1 -c 'SELECT 1;'
 
       - name: S3 round-trip check (skipped in CI)
-        run: echo "Skipping 'pnpm s3:check' in CI - it runs locally only against prj-abha-s3-dev using an AWS SSO session (decision Q2). CI has no AWS credentials."
+        run: echo "Skipping 'pnpm s3:check' in CI - it runs locally only against prj-abha-s3-dev using long-lived AWS access keys from .env (decision Q2). CI has no AWS credentials."
 
       - name: Show compose logs on failure
         if: failure()
@@ -59,3 +59,51 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  db-integration:
+    name: db-integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: abha
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d abha"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres@localhost:5432/abha
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable corepack (pnpm version from packageManager)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm i --frozen-lockfile
+
+      - name: Migrate (and confirm idempotency by running twice)
+        run: pnpm db:migrate && pnpm db:migrate
+
+      - name: Seed
+        run: pnpm db:seed
+
+      - name: Run packages/db integration tests (T0.2 I1-I22)
+        run: pnpm test:db
+
+      - name: Schema/migration drift check
+        run: |
+          pnpm --filter @abha/db generate
+          git diff --exit-code -- packages/db/migrations || \
+            (echo "::error::drizzle-kit generate produced a diff - commit the migration." && exit 1)

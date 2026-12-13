@@ -8,8 +8,6 @@
  */
 
 export const PLACEHOLDER_OWNERS = {
-  'db:migrate': 'T0.2',
-  'db:seed': 'T0.2',
   e2e: 'T9.1',
   eval: 'T9.1',
   'demo:reset': 'T8.2',
