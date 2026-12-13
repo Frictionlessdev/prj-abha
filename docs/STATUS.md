@@ -53,8 +53,8 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 
 | Task | Status |
 |---|---|
-| T0.2 DB schema, migrations & RLS | **Functionally complete (13 Dec)** — all Done-when checks pass for real; only "commit references T0.2" remains before marking Plane done (see "Currently executing") |
-| T0.3 Contracts package | Not started |
+| T0.2 DB schema, migrations & RLS | **Done (13 Dec)** — committed, pushed, marked Done in Plane |
+| T0.3 Contracts package | **Functionally complete (13 Dec)** — all tests pass for real; commit pending (see "Currently executing") |
 | T0.5 packages/config | Not started |
 
 ### Wave 3 (after wave 2)
@@ -89,6 +89,68 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 | T0.9 Gateway rate limiter & degrade policy | Not started |
 
 ## Currently executing
+
+**T0.3 — Contracts package.** Plan approved by founder 13 Dec (2 decisions asked via
+AskUserQuestion: proceed now with the strict-zod + lenient-JSON-Schema split rather than
+wait for T0.8 to confirm Claude's exact accepted keyword list; invented CBSE-style fixture
+content rather than real NCERT chapters). Plane T0.3 moved to `in_progress` by the
+Product Manager agent (it has `plane_update_status`/`plane_comment` tools), comment
+posted with the full approved-plan summary.
+
+- **PM research mattered concretely this time**: found that Claude's structured-outputs
+  API rejects `minimum`/`maximum`/`minLength`/`maxLength`/`multipleOf` and requires
+  `additionalProperties: false` on every object - directly shaped the plan's core design
+  (D2: strict zod for runtime truth, a separate lenient exporter for the API call).
+  Also found zod 4 has a native `z.toJSONSchema()` - no extra library needed for the
+  export itself (only `ajv`, added as a dev-only test dependency, to validate against
+  the exported schema in the integration test).
+- **CrewAI planning calls (PM full-tools, Lead `tools=[]` + `max_tokens=8192`) both
+  succeeded first try** - no flakiness this time. The Lead's plan still got cut off
+  mid-sentence by the 8192-token cap partway through D2; one continuation call
+  (generic version of the T0.2 continuation script, not hardcoded to one task) finished
+  it cleanly, ending at a natural stopping point.
+- **Implementation written directly (not via the Backend agent)**: every design
+  decision was already fully resolved by the approved plan (zod schemas copied verbatim
+  from PRD §8.5-8.7, the exact keyword-strip list, source-only package structure matching
+  `packages/db`), leaving no further judgment calls worth a CrewAI round-trip - same
+  reasoning as T0.2's mechanical schema files, disclosed here for the same transparency.
+  `packages/contracts`: 5 schema files (`context`, `extraction`, `plan`, `guardrail`,
+  `agent` for the 3 agent hand-off schemas) + an `outputSchemas.ts` registry (the
+  explicit, testable boundary for "these six are model outputs, `ContextPacket` never
+  is"), `toOutputFormatSchema()` + `strippedKeywords.ts`, 7 fixture files (invented CBSE
+  Grade-8 content, one valid + several named-invalid examples each), unit tests per
+  schema file, and one integration test proving the two-tier design actually works
+  (export -> treat a fixture as a model response -> validate against the lenient JSON
+  Schema -> validate again against strict zod -> confirm an out-of-range value passes
+  lenient but is caught by zod - the exact gap D2 relies on).
+- **Real bugs caught and fixed via actual verification, not guessing**:
+  1. Forgot explicit `.js` extensions on relative imports throughout the new package -
+     unlike `packages/db` (deliberately overridden to bundler resolution for
+     `drizzle-kit`'s sake), `packages/contracts` has no such tool and correctly inherits
+     the root's NodeNext resolution, which requires them. Caught by `tsc`.
+  2. `ajv`'s CJS default export doesn't type-check as constructable under NodeNext
+     interop ("not constructable" from `new Ajv(...)`) - fixed with `createRequire`
+     instead of a static import, which sidesteps the interop ambiguity entirely.
+  3. `ajv`'s default export only understands JSON Schema draft-07; `z.toJSONSchema()`
+     emits draft 2020-12 (`$schema: https://json-schema.org/draft/2020-12/schema`),
+     which plain `ajv` doesn't recognise at all ("no schema with key or ref ..."). Fixed
+     by requiring `ajv/dist/2020` instead - caught only by actually running the
+     integration test, not by typecheck.
+  4. Two unused imports (`GuardrailVerdict`, `RevisionPlan`) in the integration test,
+     caught by `eslint`.
+- **Added a self-referencing `exports` field** to `packages/contracts/package.json` so
+  the integration test can import `@abha/contracts` by package name - as a real external
+  consumer eventually will - from inside the package's own test suite, since no other
+  package genuinely needs these schemas yet (no apps exist; `packages/db` has no natural
+  tie to them). This is the practical reading of the DoD's "imported by at least one
+  other package in a test" until T0.4/T0.4a gives it a real external consumer -
+  flagged explicitly rather than silently claimed as fully literal compliance.
+- **Final verification, all genuinely green**: `pnpm verify` - 132/132 tests across 16
+  test files, lint and typecheck (now including `@abha/contracts`) clean.
+- **Not yet done**: commit referencing T0.3 (DoD's last line) - nothing from this task
+  is committed yet. T0.3 stays `in_progress` in Plane until that commit exists.
+
+## T0.2 — completed (archived log)
 
 **T0.2 — DB schema, migrations & RLS.** Plan approved by founder 13 Dec (2 decisions
 asked via AskUserQuestion: add the 5 non-§7 columns now rather than defer; give `school`

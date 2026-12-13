@@ -10,7 +10,7 @@
   "scripts": {
     "verify": "pnpm lint && pnpm typecheck && pnpm test",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit -p tsconfig.json && pnpm --filter @abha/db typecheck",
+    "typecheck": "tsc --noEmit -p tsconfig.json && pnpm --filter @abha/db typecheck && pnpm --filter @abha/contracts typecheck",
     "test": "vitest run",
     "prepare": "git config core.hooksPath scripts/git-hooks",
     "s3:check": "tsx scripts/s3-check.ts",
