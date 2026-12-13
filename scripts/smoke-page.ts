@@ -38,6 +38,39 @@ export async function checkS3(client: Pick<S3Client, 'send'>, bucket: string): P
   }
 }
 
+export interface TableState {
+  name: string;
+  rowCount: number;
+}
+
+export interface DbState {
+  tableCount: number;
+  tables: TableState[];
+}
+
+/** Double-quotes a Postgres identifier, escaping embedded quotes. */
+function quoteIdent(name: string): string {
+  return `"${name.replace(/"/g, '""')}"`;
+}
+
+/**
+ * Connects as whatever DATABASE_URL's role is (the compose superuser, here)
+ * - deliberately bypasses RLS, since this is an ops/debug view of total
+ * row counts, not a scoped app session.
+ */
+export async function getDbState(client: Pick<Client, 'query'>): Promise<DbState> {
+  const { rows: tableRows } = await client.query(
+    "select table_name from information_schema.tables " +
+      "where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name",
+  );
+  const tables: TableState[] = [];
+  for (const row of tableRows as { table_name: string }[]) {
+    const { rows: countRows } = await client.query(`select count(*)::text as n from ${quoteIdent(row.table_name)}`);
+    tables.push({ name: row.table_name, rowCount: Number((countRows as { n: string }[])[0]?.n ?? 0) });
+  }
+  return { tableCount: tables.length, tables };
+}
+
 const HTML_ESCAPES: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
@@ -50,8 +83,16 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] ?? c);
 }
 
-/** Pure: renders the whole page from already-computed health results. */
-export function renderHealthPage(results: ComponentHealth[]): string {
+/**
+ * Pure: renders the whole page from already-computed health results, plus
+ * an optional DB-state table (omitted entirely if Postgres wasn't reachable
+ * or the query failed - `dbStateError` carries that explanation instead).
+ */
+export function renderHealthPage(
+  results: ComponentHealth[],
+  dbState?: DbState,
+  dbStateError?: string,
+): string {
   const rows = results
     .map(
       (r) =>
@@ -60,6 +101,26 @@ export function renderHealthPage(results: ComponentHealth[]): string {
         `<td>${escapeHtml(r.detail)}</td></tr>`,
     )
     .join('\n');
+
+  let dbSection: string;
+  if (dbState) {
+    const tableRows = dbState.tables
+      .map(
+        (t) =>
+          `    <tr><td>${escapeHtml(t.name)}</td>` +
+          `<td style="text-align:right">${t.rowCount}</td></tr>`,
+      )
+      .join('\n');
+    dbSection = `  <h2>Database state (${dbState.tableCount} tables)</h2>
+  <table border="1" cellpadding="6" cellspacing="0">
+    <tr><th>Table</th><th>Row count</th></tr>
+${tableRows}
+  </table>`;
+  } else {
+    dbSection = `  <h2>Database state</h2>
+  <p>Unavailable${dbStateError ? `: ${escapeHtml(dbStateError)}` : ''}.</p>`;
+  }
+
   return `<!doctype html>
 <html>
 <head><meta charset="utf-8"><title>Abha smoke test</title></head>
@@ -70,6 +131,7 @@ export function renderHealthPage(results: ComponentHealth[]): string {
     <tr><th>Component</th><th>Status</th><th>Detail</th></tr>
 ${rows}
   </table>
+${dbSection}
 </body>
 </html>
 `;
@@ -84,9 +146,20 @@ if (/smoke-page\.(ts|js|mjs|cjs)$/.test(entry)) {
   void pg.connect().then(() => {
     const server = createServer((_req, res) => {
       void Promise.all([checkPostgres(pg), checkS3(s3, process.env.S3_BUCKET ?? '')]).then(
-        (results) => {
+        async ([pgHealth, s3Health]) => {
+          let dbState: DbState | undefined;
+          let dbStateError: string | undefined;
+          if (pgHealth.ok) {
+            try {
+              dbState = await getDbState(pg);
+            } catch (err) {
+              dbStateError = errorMessage(err);
+            }
+          } else {
+            dbStateError = 'Postgres is not reachable';
+          }
           res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-          res.end(renderHealthPage(results));
+          res.end(renderHealthPage([pgHealth, s3Health], dbState, dbStateError));
         },
       );
     });
