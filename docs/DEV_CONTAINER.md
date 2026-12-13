@@ -36,6 +36,10 @@ What happens automatically:
 - `postgres` starts; `app` waits until postgres is healthy (`pg_isready`).
 - `pnpm i` runs (`postCreateCommand`). Its `prepare` script runs
   `git config core.hooksPath scripts/git-hooks`, wiring the repo's commit-msg hook.
+- `pnpm smoke` starts in the background via `postStartCommand`, so the health page
+  at `http://localhost:4000` is up on every container start - first creation, a
+  full rebuild, or just stopping and restarting the same container. Output goes
+  to `/tmp/smoke.log` inside the container.
 - Recommended extensions (ESLint, Prettier, Vitest) are installed.
 
 Inside the container these env vars are already set: `AWS_REGION=ap-south-1`,
