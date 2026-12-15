@@ -222,6 +222,12 @@ importers:
         specifier: ^3.0.0
         version: 3.2.7(@types/node@22.20.7)(supports-color@7.2.0)(tsx@4.23.15)
 
+  packages/config:
+    dependencies:
+      '@abha/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
   packages/contracts:
     dependencies:
       zod:

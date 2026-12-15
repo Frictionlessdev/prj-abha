@@ -31,7 +31,7 @@ jobs:
       - name: Install dependencies
         run: pnpm i --frozen-lockfile
 
-      - name: Verify (lint -> typecheck -> test)
+      - name: Verify (lint -> typecheck -> check:model-ids -> test)
         run: pnpm verify
 
   compose:

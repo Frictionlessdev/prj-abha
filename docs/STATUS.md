@@ -54,8 +54,8 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 | Task | Status |
 |---|---|
 | T0.2 DB schema, migrations & RLS | **Done (13 Dec)** — committed, pushed, marked Done in Plane |
-| T0.3 Contracts package | **Functionally complete (13 Dec)** — all tests pass for real; commit pending (see "Currently executing") |
-| T0.5 packages/config | Not started |
+| T0.3 Contracts package | **Done (13 Dec)** — committed, pushed, marked Done in Plane |
+| T0.5 packages/config | **Functionally complete (15 Dec)** — all tests pass for real; commit pending (see "Currently executing") |
 
 ### Wave 3 (after wave 2)
 
@@ -89,6 +89,65 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 | T0.9 Gateway rate limiter & degrade policy | Not started |
 
 ## Currently executing
+
+**T0.5 — packages/config.** Plan approved by founder 15 Dec. Founder resolved the
+agents.ts scope decision explicitly (include now vs. defer to T10.1) after asking for
+the actual purpose of maxSteps/maxInr/timeoutMs first - then asked me to propose
+reasoned PoC-tuned default values for the figures the PRD doesn't state (A1/A3/A4
+timeoutMs, A3/A4 maxSteps), which became the approved agents.ts values. Plane T0.5
+moved to `in_progress` by the Product Manager agent, comment posted with the full
+approved-plan summary.
+
+- **PM research again found real, concrete gaps**: the PRD gives no Haiku cache-read
+  rate, no cache-write multiplier for any tier, and no Haiku price above 100K tokens;
+  Sarvam's actual published STT rate (₹0.47-0.59/min) differs from the PRD's §10.2
+  ₹35/h estimate. All encoded as `UNCONFIRMED` in `prices.ts`, never guessed.
+- **CrewAI planning**: PM full-tools call succeeded first try; the Lead's first
+  attempt (full tools, default settings) hit the familiar `None or empty` flakiness
+  with zero tool calls - same mitigation as before (`tools=[]` + `max_tokens=8192`),
+  which then succeeded cleanly with no truncation this time.
+- **Lead's plan resolved a real PRD/AC conflict**: FR-DEMO-02's prose says
+  `PROVIDER_MODE` "defaults to replay", but T0.5's own acceptance criteria require
+  loading to fail loudly if it's missing. Resolution: no default in the schema -
+  `replay` is declared explicitly in `.env.example` and every environment instead,
+  so the operational default is unchanged but never silent.
+- **Followed through on T0.3's own stated design constraint**: T0.3's plan said zod
+  should be pinned once (in contracts) and every other package should get it through
+  contracts rather than declaring a second copy. `packages/contracts/src/index.ts` had
+  never actually re-exported the raw `z` namespace though - added `export { z } from
+  'zod'` (one line) so `packages/config/src/env.ts` could import it from
+  `@abha/contracts` instead of adding its own zod dependency.
+- **Implementation written directly** (same reasoning as T0.2/T0.3 - every decision
+  was already resolved by the approved plan): `env.ts` (`loadEnv()`, fails loud, no
+  silent default), `models.ts` (the only file allowed to contain a model ID string),
+  `prices.ts` (`requireConfirmed()` throws on any UNCONFIRMED entry rather than
+  silently returning a guess), `budgets.ts` (§10.3 caps in paise), `router.ts`
+  (§9.2 escalation triggers), `agents.ts` (A1-A4 limits, `maxInrPaise` always read
+  from `budgets.ts`, never duplicated). Plus the DoD gate itself:
+  `scripts/check-model-ids.ts`, a repo-wide scanner for model-ID literals outside
+  `packages/config/`.
+- **Real findings from actually running the scanner against the real repo**, not just
+  its own fixture tests: it correctly flagged `tooling/crew_team`'s own
+  `agents.yaml`/`AGENTS.md` (the CrewAI engineering-team's own LLM model config -
+  meta-tooling that *builds* the app, not the application itself) and its own test
+  file's embedded example strings (needed to test the scanner against something).
+  Excluded `tooling/` from the scan entirely (same rationale T0.1's eslint config
+  already used) and excluded the scanner's own test file by name. Then **deliberately
+  planted a real violation outside packages/config and confirmed the scanner actually
+  caught it and exited non-zero** before removing the planted file - proof the DoD
+  gate works, not just that it currently passes vacuously.
+- **`check:model-ids` folded into `pnpm verify` itself** (not just a separate CI
+  step) - it's fast, needs no network/DB, and is literally the task's DoD gate, so
+  local `pnpm verify` now catches a violation before it's ever pushed.
+- **Final verification, all genuinely green**: `pnpm verify` - 167/167 tests across
+  24 test files, lint/typecheck clean, `check:model-ids` clean against the real repo.
+  The integration test spawns a real Node child process (not an in-process call) and
+  confirms `loadEnv()` genuinely fails loud end-to-end, then genuinely succeeds with
+  a valid environment.
+- **Not yet done**: commit referencing T0.5 - nothing from this task is committed
+  yet. T0.5 stays `in_progress` in Plane until that commit exists.
+
+## T0.3 — completed (archived log)
 
 **T0.3 — Contracts package.** Plan approved by founder 13 Dec (2 decisions asked via
 AskUserQuestion: proceed now with the strict-zod + lenient-JSON-Schema split rather than

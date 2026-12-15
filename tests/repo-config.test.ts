@@ -73,6 +73,9 @@ describe('repo config guard (T0.1)', () => {
       AWS_SECRET_ACCESS_KEY: '',
       S3_BUCKET: 'prj-abha-s3-dev',
       DATABASE_URL: 'postgres://postgres:postgres@localhost:5432/abha',
+      DEMO_MODE: '0',
+      PROVIDER_MODE: 'replay',
+      ALLOW_OVERSPEND: '0',
     });
     // placeholders only - never a real-looking key value or a session token
     expect(read('.env.example')).not.toMatch(/AWS_SESSION_TOKEN|AKIA[0-9A-Z]{16}/);
