@@ -65,7 +65,7 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 | T0.4 LLM provider gateway | Not started |
 | T0.6 Apps skeleton | Not started |
 | T5.1 Tutor policy prompt + builder (fixture-first) | Not started |
-| T1.1 NCERT PDF ingestion | Not started — blocked on human task H-02 until 2 Dec |
+| T1.1 NCERT PDF ingestion | Science done, Maths not started (see log below) |
 
 ### Wave 4 (after wave 3)
 
@@ -88,7 +88,87 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 | T2.8 Input level monitor | Not started |
 | T0.9 Gateway rate limiter & degrade policy | Not started |
 
+## Human tasks (H-*, PRD §appendix, also tracked as Plane items)
+
+| Task | Status |
+|---|---|
+| H-02 NCERT PDFs & curriculum confirmation | **Partial (17-19 Dec, past the 2 Dec target)** — Science textbook in hand in **both languages**: English "Curiosity" at `content/ncert/SCI/` and Hindi "Jigyasa" at `content/ncert/SCI/hi/` (13 chapters + front matter each, gitignored), paired by chapter number in `content/ncert/manifest.json` (tracked in git, titles left `null` - extracted by ingestion, never guessed/machine-translated). Having the Hindi PDFs did **not** end up resolving `title_hi`: pdfjs-dist extracts the real "Jigyasa" PDFs as malformed Devanagari on every one of the 13 Science chapters (a legacy font encoding, confirmed real during T1.1, not a bug) - see T1.1's log below for why `chapter.title_hi` went nullable instead. Maths PDFs and the CBSE 2026-27 curriculum doc still not obtained. Moved to `in_progress` in Plane. |
+
 ## Currently executing
+
+**T1.1 — NCERT PDF ingestion (Science scope, Maths deferred).** Founder narrowed
+scope explicitly: "start with Science... Maths will be added later." Plan approved
+after two founder decisions: (1) add a `content_chunk.section_title` column after I
+recommended against it (founder overrode, fed back to the Lead agent via a plan-
+update delta call) and (2) keep the detected heading duplicated as the first line
+of `text` too, not just in the new column.
+
+- **3-PR structure, all real**: PR1 (migration: `ordinal`/`section_title` columns +
+  their unique constraints on `chapter`/`content_chunk`), PR2 (the `@abha/content-
+  ingest` package itself: pdfjs-dist extraction, layout, title/math/table
+  normalisation, chunking, UUIDv5 ids), PR3 (the DB loader + CLI that ties them
+  together). Migration generated cleanly via `drizzle-kit generate` with no manual
+  journal/snapshot hacking needed this time (unlike T0.2's hand-written RLS
+  migration) - proactively caught and fixed T0.2's own `db.int.test.ts` insert,
+  which would have broken against the new `NOT NULL ordinal` column.
+- **Every layout threshold is empirically derived from the real 13 Science chapters**,
+  not guessed: pdfjs-dist text items aren't always in reading order in the raw array
+  (a drop-cap "T" can land separated from "extbook"), so lines are rebuilt by
+  sorting Y-then-X. Body text is 12pt; headings start above 12.5pt; running
+  headers/footers are ≤10pt inside a 90pt margin band; a sub/superscript glyph
+  (e.g. the "3" in "cm³") renders as a separate, smaller, ~4pt-baseline-offset item,
+  not a literal Unicode character.
+- **Real finding that changed the heading-detection design**: NCERT reuses the same
+  generic callout-box titles in every chapter ("Probe and ponder", "Think like a
+  scientist", "Note") at the same font size as genuine numbered section headings.
+  Left unguarded, a callout appearing later in a merged chunk silently overwrote the
+  real section's title (confirmed: chapter 9's "9.5 What Is Density?" lost to "How
+  do scientists define density?"). Fixed by only trusting a line that starts with
+  the chapter's own dotted section numbering (`9.1`, `9.5.2`, ...) as a real section
+  boundary.
+- **Tables and equations are flagged, not guaranteed**: table reconstruction
+  (column-detect from the data rows, which are more reliably aligned than a
+  wrapped multi-line header) works cleanly on chapter 9's Table 9.2, but anything
+  that doesn't fit that shape is still emitted and flagged `lowConfidence` for the
+  manual pass rather than silently trusted. Same spirit for equations: a genuine 2D
+  stacked fraction (e.g. "Density = Mass/Volume" as three separately-positioned text
+  rows) doesn't linearise correctly - flagged as a possibly-mis-linearised line
+  rather than attempting full 2D equation layout, which was judged out of scope for
+  this PoC.
+- **Hindi title extraction confirmed systemically broken, not a one-off**: every one
+  of the 13 real "Jigyasa" PDFs (chapters 1, 3, 6, 7 spot-checked in depth, all 13
+  run for real) extracts as malformed Devanagari via pdfjs-dist - a legacy font
+  encoding, not a true Unicode text layer. A syntactic well-formedness checker
+  (`normalise/devanagari.ts`) catches 12 of 13 outright; the 13th (chapter 6) passes
+  the syntactic check but is still semantically wrong on inspection (picked up a
+  trailing callout phrase) - confirms the checker's documented limit (syntactic
+  only, can't catch "valid Unicode but wrong words").
+- **Founder decision: `chapter.title_hi` went nullable instead of requiring an
+  override up front.** Originally planned to block a chapter's upsert entirely
+  without a human-entered `title_hi_override`; given the override would be needed
+  for all 13 chapters with no exceptions, founder chose to relax the schema instead
+  (new migration `0003_sharp_kang.sql`) so English-only ingestion isn't blocked -
+  Hindi titles backfill later via the manifest override, same mechanism, just no
+  longer gating the whole chapter.
+- **Real end-to-end run against the real 13 Science chapters** (not synthetic
+  fixtures): 189 real chunks inserted across 13 chapters, 1 real `subject` row.
+  Re-running is genuinely idempotent - second run reports 0 inserted/updated, 189
+  unchanged, same ids both times.
+- **Known, accepted gaps** (none silently hidden): chapters 3 and 12's English
+  titles fail outright (an infographic-collage opener page breaks the title-window
+  heuristic that works on every other chapter); chapters 2/8/9's titles have a
+  stray chapter-number digit or a watermark-interrupted gap, same root cause as
+  chapter 1's confirmed "Investigative 1" decorative label sharing a title line's
+  x-position. 42 unit tests cover the pure-logic modules (ids, devanagari, layout,
+  math, tables, chunker, manifest) against synthetic in-memory fixtures; no synthetic
+  PDF files were authored for file-level integration tests, since the real 13-
+  chapter run already gives stronger, real evidence for AC1/AC2/AC3 than a synthetic
+  fixture would.
+- **Not yet done**: `packages/content-ingest/README.md`, commit, Plane comment.
+  Maths ingestion stays out of scope until its PDFs and the CBSE 2026-27 curriculum
+  document arrive (H-02's remaining gap).
+
+## T0.5 — completed (archived log)
 
 **T0.5 — packages/config.** Plan approved by founder 15 Dec. Founder resolved the
 agents.ts scope decision explicitly (include now vs. defer to T10.1) after asking for
@@ -144,8 +224,7 @@ approved-plan summary.
   The integration test spawns a real Node child process (not an in-process call) and
   confirms `loadEnv()` genuinely fails loud end-to-end, then genuinely succeeds with
   a valid environment.
-- **Not yet done**: commit referencing T0.5 - nothing from this task is committed
-  yet. T0.5 stays `in_progress` in Plane until that commit exists.
+- **Committed**: `3e3f8f7 T0.5: packages/config - models, prices, budgets, router, agent limits`.
 
 ## T0.3 — completed (archived log)
 

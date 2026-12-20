@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Same override as packages/db (see its tsconfig for why): @abha/db's
+    // `main` points straight at its own .ts source, whose internal relative
+    // imports omit ".js" extensions under its own Bundler override. Under
+    // this package's inherited NodeNext resolution, typechecking a cross-
+    // package import of that source hits "relative import paths need
+    // explicit file extensions" - a transitive problem, not something this
+    // package's own (already-.js-suffixed) imports can fix. tsx resolves
+    // either style at runtime regardless.
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["src"]
+}

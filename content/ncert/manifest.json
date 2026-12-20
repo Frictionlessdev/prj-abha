@@ -1,0 +1,39 @@
+{
+  "_comment": "Inventory of source NCERT PDFs for T1.1 ingestion (H-02). PDFs themselves are gitignored (content/ncert/**/*.pdf); this manifest is tracked so T1.1 has a real file list instead of re-discovering the folder. titleEn/titleHi are left null - NCERT's filenames don't encode them; T1.1's ingestion extracts them from each chapter's own PDF (English from the top-level file, Hindi from the paired file under hi/) rather than having them guessed or machine-translated here.",
+  "subjects": {
+    "SCI": {
+      "book": { "en": "Curiosity (NCERT Grade 8 Science, NCF-SE 2026-27)", "hi": "Jigyasa" },
+      "confirmed": true,
+      "languages": {
+        "en": { "dir": ".", "frontMatter": "hecu1ps.pdf" },
+        "hi": { "dir": "hi", "frontMatter": "hhcu1ps.pdf" }
+      },
+      "chapters": [
+        { "number": 1, "fileEn": "hecu101.pdf", "fileHi": "hi/hhcu101.pdf", "titleEn": null, "titleHi": null },
+        { "number": 2, "fileEn": "hecu102.pdf", "fileHi": "hi/hhcu102.pdf", "titleEn": null, "titleHi": null },
+        { "number": 3, "fileEn": "hecu103.pdf", "fileHi": "hi/hhcu103.pdf", "titleEn": null, "titleHi": null },
+        { "number": 4, "fileEn": "hecu104.pdf", "fileHi": "hi/hhcu104.pdf", "titleEn": null, "titleHi": null },
+        { "number": 5, "fileEn": "hecu105.pdf", "fileHi": "hi/hhcu105.pdf", "titleEn": null, "titleHi": null },
+        { "number": 6, "fileEn": "hecu106.pdf", "fileHi": "hi/hhcu106.pdf", "titleEn": null, "titleHi": null },
+        { "number": 7, "fileEn": "hecu107.pdf", "fileHi": "hi/hhcu107.pdf", "titleEn": null, "titleHi": null },
+        { "number": 8, "fileEn": "hecu108.pdf", "fileHi": "hi/hhcu108.pdf", "titleEn": null, "titleHi": null },
+        { "number": 9, "fileEn": "hecu109.pdf", "fileHi": "hi/hhcu109.pdf", "titleEn": null, "titleHi": null },
+        { "number": 10, "fileEn": "hecu110.pdf", "fileHi": "hi/hhcu110.pdf", "titleEn": null, "titleHi": null },
+        { "number": 11, "fileEn": "hecu111.pdf", "fileHi": "hi/hhcu111.pdf", "titleEn": null, "titleHi": null },
+        { "number": 12, "fileEn": "hecu112.pdf", "fileHi": "hi/hhcu112.pdf", "titleEn": null, "titleHi": null },
+        { "number": 13, "fileEn": "hecu113.pdf", "fileHi": "hi/hhcu113.pdf", "titleEn": null, "titleHi": null }
+      ]
+    },
+    "MATH": {
+      "book": null,
+      "confirmed": false,
+      "languages": {},
+      "chapters": [],
+      "note": "Not downloaded yet (H-02, founder confirmed 17 Dec) - T1.1 cannot ingest Maths until this is filled in."
+    }
+  },
+  "curriculum": {
+    "confirmed": false,
+    "note": "CBSE 2026-27 curriculum document not yet confirmed (H-02's other half)."
+  }
+}
