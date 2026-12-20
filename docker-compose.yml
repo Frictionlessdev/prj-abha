@@ -43,6 +43,11 @@ services:
       S3_BUCKET: ${S3_BUCKET:-prj-abha-s3-dev}
       # Inside the compose network postgres is reachable by service name.
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/abha
+      # Only read directly by packages/providers' live tests/scripts
+      # (test/live/*.live.test.ts, scripts/record-llm-fixtures.ts) - never
+      # loaded via @abha/config's loadEnv(), so it's optional and unset by
+      # default (empty string, matching the AWS keys above).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy

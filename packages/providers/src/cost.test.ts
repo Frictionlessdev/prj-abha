@@ -26,8 +26,10 @@ describe('computeCost', () => {
     expect(batch.costUsd).toBeCloseTo(full.costUsd * 0.5, 5);
   });
 
-  it('throws when cacheCreationInputTokens > 0, since the cache-write multiplier is UNCONFIRMED for every tier', () => {
-    expect(() => computeCost('mid', usage({ cacheCreationInputTokens: 1000 }))).toThrow(/UNCONFIRMED/);
+  it('includes cache-write cost when cacheCreationInputTokens > 0 (D2, confirmed: 1.25x base input)', () => {
+    const result = computeCost('mid', usage({ inputTokens: 0, outputTokens: 0, cacheCreationInputTokens: 1_000_000 }));
+    // $2/MTok input * 1.25 write multiplier = $2.50
+    expect(result.costUsd).toBeCloseTo(2.5, 5);
   });
 });
 
@@ -36,12 +38,12 @@ describe('assertPricesConfirmed', () => {
     expect(() => assertPricesConfirmed('mid', { usesCaching: false, estimatedInputTokens: 100 })).not.toThrow();
   });
 
-  it('throws pre-flight when caching is used, since the cache-write multiplier is UNCONFIRMED for every tier', () => {
-    expect(() => assertPricesConfirmed('mid', { usesCaching: true, estimatedInputTokens: 100 })).toThrow(/UNCONFIRMED/);
+  it('does not throw pre-flight when caching is used (D2, confirmed 20 Dec)', () => {
+    expect(() => assertPricesConfirmed('mid', { usesCaching: true, estimatedInputTokens: 100 })).not.toThrow();
   });
 
-  it('throws for small (Haiku) with caching, since Haiku cache-read rate is also UNCONFIRMED', () => {
-    expect(() => assertPricesConfirmed('small', { usesCaching: true, estimatedInputTokens: 100 })).toThrow(/UNCONFIRMED/);
+  it('does not throw for small (Haiku) with caching (D2, confirmed 20 Dec)', () => {
+    expect(() => assertPricesConfirmed('small', { usesCaching: true, estimatedInputTokens: 100 })).not.toThrow();
   });
 
   it('throws for small (Haiku) above the 100K-token price ceiling, which is UNCONFIRMED', () => {

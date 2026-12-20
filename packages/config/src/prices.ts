@@ -36,33 +36,37 @@ export interface ModelPrice {
   cacheWriteMultiplier: PriceValue;
 }
 
-const CACHE_WRITE_UNCONFIRMED = unconfirmed(
-  'PRD §10.3 gives no cache-write multiplier; Anthropic prompt-caching docs suggest ' +
-    '1.25x (5-min TTL) / 2x (1-hour TTL) - confirm in T0.8',
-);
+/**
+ * D2, confirmed 20 Dec via Anthropic's published prompt-caching pricing
+ * (platform.claude.com/docs/en/build-with-claude/prompt-caching): cache
+ * writes are 1.25x base input price on the default 5-minute TTL (2x on the
+ * 1-hour TTL, which this codebase never requests - request-builder.ts sets
+ * `cache_control: { type: 'ephemeral' }` with no `ttl`, so every cache write
+ * here is a 5-minute write).
+ */
+const CACHE_WRITE_MULTIPLIER = confirmed(1.25);
 
 export const MODEL_PRICES = {
   small: {
     inputPerMTokUsd: confirmed(0.1),
     outputPerMTokUsd: confirmed(0.5),
-    // PRD §10.3 gives Sonnet/Opus cache-read rates but not Haiku's.
-    cacheReadPerMTokUsd: unconfirmed(
-      'PRD §10.3 gives no Haiku cache-read rate; expected $0.01/MTok if the ' +
-        '0.1x-of-input rule (observed for Sonnet/Opus) also holds for Haiku - confirm in T0.8',
-    ),
-    cacheWriteMultiplier: CACHE_WRITE_UNCONFIRMED,
+    // D2, confirmed 20 Dec: Haiku 5.5's cache-hit rate is $0.01/MTok (the
+    // standard 0.1x-of-input rate - Haiku doesn't get the newer 0.05x rate
+    // Sonnet/Opus 5.5 get), matching this entry's own prior prediction.
+    cacheReadPerMTokUsd: confirmed(0.01),
+    cacheWriteMultiplier: CACHE_WRITE_MULTIPLIER,
   },
   mid: {
     inputPerMTokUsd: confirmed(2),
     outputPerMTokUsd: confirmed(10),
     cacheReadPerMTokUsd: confirmed(0.1),
-    cacheWriteMultiplier: CACHE_WRITE_UNCONFIRMED,
+    cacheWriteMultiplier: CACHE_WRITE_MULTIPLIER,
   },
   offline: {
     inputPerMTokUsd: confirmed(4),
     outputPerMTokUsd: confirmed(20),
     cacheReadPerMTokUsd: confirmed(0.2),
-    cacheWriteMultiplier: CACHE_WRITE_UNCONFIRMED,
+    cacheWriteMultiplier: CACHE_WRITE_MULTIPLIER,
   },
 } as const satisfies Record<'small' | 'mid' | 'offline', ModelPrice>;
 

@@ -79,7 +79,7 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 | T1.8 Content-prep agent A5 | Not started |
 | T0.8 Day-1 provider check | Not started — blocked on human task H-07 until 2 Dec |
 | T9.1 Eval runner framework | Not started |
-| T10.1 Agent harness — **critical path, hard deadline 11 Dec (passed)** | **Functionally complete (20 Dec)** — FR-AGT-01 AC1–AC3 pass for real (56 unit + 3 integration tests against real Postgres); commit pending (see "Currently executing") |
+| T10.1 Agent harness — **critical path, hard deadline 11 Dec (passed)** | **Functionally complete (20 Dec)** — FR-AGT-01 AC1–AC3 pass for real, live-call-verified (a real multi-step tool-calling run against Anthropic, traced to Postgres); D2 cache pricing also resolved for real in the process. See "Currently executing" for the correction history - an earlier same-day "Done" was reverted after a test-design flaw was found live-testing. Commit pending |
 
 ### Wave 5
 
@@ -299,15 +299,68 @@ every prior task, plan bridged to Plane manually).
   `'stopped_budget'`; a fallback that itself throws ends the run as `'error'`
   and rethrows; `stream()` throws `NotImplemented`, not silently returning
   empty output).
-- **3 integration tests against real, RLS-protected Postgres**: a successful
-  run writes exactly one `agent_run` row and correctly ordered model/tool
-  `agent_step` rows; AC3 - the same trajectory, replayed from the same
-  fixtures in a second independent run, produces an identical output and step
-  sequence; the tenant-isolation test above.
-- **Not yet done**: commit, Plane comment. AC4's full 30-probe red-team set
-  against a live model (T9.5, per D2) and `stream()`'s real implementation
-  (T5.2, per D4) are explicitly out of this task's scope, not silently
-  skipped gaps.
+- **3 integration tests against real, RLS-protected Postgres** - but see the
+  correction directly below before trusting this at face value: **a**
+  successful run writes exactly one `agent_run` row and correctly ordered
+  model/tool `agent_step` rows; AC3 - the same trajectory, replayed from the
+  same fixtures in a second independent run, produces an identical output and
+  step sequence; the tenant-isolation test above.
+
+**Correction (20 Dec, found while live-testing with a real API key, requested
+separately by the founder after this task was first marked Done):** the AC3
+claim above was false when first written, for a real, structural reason, not
+a flaky test. `runLoop` unconditionally prepends its own untrusted-data
+system preamble to every request, so every agent-harness request has a
+non-empty `system` array; the gateway's pre-flight (`assertPricesConfirmed`,
+T0.4's D2) treats any non-empty `system` as cache risk and threw on every
+single call, because the cache-write-multiplier price was still UNCONFIRMED
+for every tier. Every integration-level run - replay or live, any tier - had
+therefore been failing at step 0 the entire time. The "successful run" test
+masked this by discarding the actual result (`void result;`) and only
+checking that an `agent_run`/`agent_step` row existed; the AC3 test masked it
+by comparing two runs that both failed identically, which trivially looks
+"deterministic." T0.4's own integration tests don't have this problem (they
+deliberately send `system: []` to dodge D2) - this was specific to T10.1's
+test design never accounting for the harness's own unconditional preamble.
+Two further, independent bugs were hiding behind the same D2 block in these
+same tests: a hand-written tool-schema literal that didn't match what
+`toLlmToolDef` actually puts on the wire, and a `tools` hash parameter that
+didn't match the spec's real (empty) tool list in two of the three tests -
+both would have caused a silent `replay_miss` fallback even after D2 was
+fixed, with the same "looks fine, asserts too little" symptom.
+
+**Resolved for real, not just patched to pass**: D2 confirmed from
+Anthropic's own published prompt-caching pricing (read directly, 20 Dec) -
+cache writes are 1.25x base input on the default 5-minute TTL (uniform across
+tiers; this codebase never requests the 1-hour TTL), Haiku 5.5's cache-hit
+rate is $0.01/MTok (the standard 0.1x rate - it doesn't get the newer 0.05x
+rate Sonnet/Opus 5.5 get). Supplied to `packages/config/prices.ts`, with
+`packages/config/prices.test.ts` and `packages/providers/src/cost.test.ts`
+updated to assert the real confirmed behaviour instead of the old UNCONFIRMED
+throw. All three `packages/agents` integration tests rewritten to compute the
+exact real request hashes (via the harness's own `toLlmToolDef`, never a
+hand-written schema again) and assert genuine outcomes (`usedFallback:
+false`, exact step sequences, real output) - rerun for real, all green.
+`packages/providers`' live smoke test (`test/live/smoke.live.test.ts`) run
+for the first time ever with a real `ANTHROPIC_API_KEY`: all 4 tests pass,
+including a real cache hit on the caching test (padded past Anthropic's
+~1024-token minimum cacheable size) now that D2 is confirmed. Beyond the
+test suite: ran the test agent through a real live multi-step tool-calling
+round (Haiku calls `get_fact`, gets a result, produces valid structured JSON
+output) with tracing to real Postgres - `agent_run.status = 'ok'`, 3
+correctly-ordered `agent_step` rows (model → tool → model), a real cache hit
+on the second model call (516 cached tokens), cost ledgered at ₹0.01.
+Full regression: `pnpm verify` (333/333) and `pnpm test:db` (32/32) both
+green throughout.
+
+Plane (PRJAB-94) was reverted from Done back to In Progress when this was
+found, with the full correction posted as a comment, pending this fix being
+committed and the task re-closed.
+
+- **Still out of this task's scope** (unchanged, not new gaps): AC4's full
+  30-probe red-team set against a live model (T9.5, per D2-of-T10.1's own
+  decision list) and `stream()`'s real implementation (T5.2, per D4).
+- **Not yet done**: commit, re-close Plane.
 
 ## T1.1 — completed (archived log)
 

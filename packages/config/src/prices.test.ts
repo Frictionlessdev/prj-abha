@@ -21,6 +21,13 @@ describe('MODEL_PRICES', () => {
     expect(requireConfirmed(MODEL_PRICES.offline.cacheReadPerMTokUsd, 'offline.cacheRead')).toBe(0.2);
   });
 
+  it('D2 (confirmed 20 Dec): cache pricing matches Anthropic\'s published prompt-caching rates', () => {
+    expect(requireConfirmed(MODEL_PRICES.small.cacheReadPerMTokUsd, 'small.cacheRead')).toBe(0.01);
+    expect(requireConfirmed(MODEL_PRICES.small.cacheWriteMultiplier, 'small.cacheWrite')).toBe(1.25);
+    expect(requireConfirmed(MODEL_PRICES.mid.cacheWriteMultiplier, 'mid.cacheWrite')).toBe(1.25);
+    expect(requireConfirmed(MODEL_PRICES.offline.cacheWriteMultiplier, 'offline.cacheWrite')).toBe(1.25);
+  });
+
   it('USD_TO_INR and BATCH_DISCOUNT match the PRD', () => {
     expect(requireConfirmed(USD_TO_INR, 'usdToInr')).toBe(88);
     expect(requireConfirmed(BATCH_DISCOUNT, 'batchDiscount')).toBe(0.5);
@@ -28,10 +35,6 @@ describe('MODEL_PRICES', () => {
 
   it('requireConfirmed throws on every genuinely UNCONFIRMED entry, never returns a guess', () => {
     const unconfirmedEntries: [string, unknown][] = [
-      ['small.cacheRead', MODEL_PRICES.small.cacheReadPerMTokUsd],
-      ['small.cacheWrite', MODEL_PRICES.small.cacheWriteMultiplier],
-      ['mid.cacheWrite', MODEL_PRICES.mid.cacheWriteMultiplier],
-      ['offline.cacheWrite', MODEL_PRICES.offline.cacheWriteMultiplier],
       ['haikuAboveCeiling', HAIKU_PRICE_ABOVE_CEILING],
       ['sarvamStt', SARVAM_STT_PER_MINUTE_INR],
       ['sarvamTts', SARVAM_TTS_PER_1K_CHARS_INR],
@@ -43,9 +46,9 @@ describe('MODEL_PRICES', () => {
   });
 
   it('every UNCONFIRMED entry carries a source explaining why', () => {
-    expect(MODEL_PRICES.small.cacheReadPerMTokUsd.status).toBe('unconfirmed');
-    if (MODEL_PRICES.small.cacheReadPerMTokUsd.status === 'unconfirmed') {
-      expect(MODEL_PRICES.small.cacheReadPerMTokUsd.source.length).toBeGreaterThan(0);
+    expect(HAIKU_PRICE_ABOVE_CEILING.status).toBe('unconfirmed');
+    if (HAIKU_PRICE_ABOVE_CEILING.status === 'unconfirmed') {
+      expect(HAIKU_PRICE_ABOVE_CEILING.source.length).toBeGreaterThan(0);
     }
   });
 });

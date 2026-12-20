@@ -4,10 +4,10 @@
  * automatically; only via `pnpm --filter @abha/providers test:live`
  * (workflow_dispatch CI job, gated on ANTHROPIC_API_KEY being present).
  *
- * Deliberately unexercised in this session (no live API key available) -
- * this is evidence for the founder to run once a key exists, not a merge
- * gate (per the approved plan, §6: "This is evidence for the founder, not
- * a merge gate").
+ * Evidence for the founder to run when a key exists, not a merge gate (per
+ * the approved plan, §6: "This is evidence for the founder, not a merge
+ * gate") - first actually run and passing 20 Dec, including the caching
+ * test, once D2 (cache-write multiplier) was confirmed.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
@@ -59,21 +59,31 @@ describe.each<ModelTier>(['small', 'mid', 'offline'])('live smoke - %s tier', (t
   });
 });
 
-describe('live smoke - caching (D2 still UNCONFIRMED)', () => {
-  it('a request WITH a system prompt still correctly refuses pre-flight, until the cache-write multiplier is confirmed', async () => {
-    // Update this test once D2 is resolved (a real cache-write multiplier
-    // supplied to packages/config/prices.ts): it should then assert
-    // `ok: true` and `usage.cacheReadInputTokens > 0` on a second identical
-    // call, per the PRD's actual caching acceptance criterion.
-    const { gateway } = makeLiveGateway();
-    const result = await gateway.complete({
-      purpose: 'synthetic.chat',
-      tier: 'mid',
-      system: [{ type: 'text', text: 'You are a helpful assistant.' }],
-      messages: [{ role: 'user', content: 'Hello' }],
+describe('live smoke - caching (D2 confirmed 20 Dec)', () => {
+  it('a second identical request with a system prompt hits the cache and ledgers a cache-read cost', async () => {
+    const { gateway, ledger } = makeLiveGateway();
+    // Caching only activates above a minimum block size (~1024+ tokens) -
+    // padded well past that so this actually exercises a cache write/hit,
+    // not just a cache_control attached to a block too small to cache.
+    const paddedInstructions = 'You are a helpful assistant. Reply in one short sentence. '.repeat(120);
+    const req = {
+      purpose: 'synthetic.chat' as const,
+      tier: 'mid' as const,
+      system: [{ type: 'text' as const, text: paddedInstructions }],
+      messages: [{ role: 'user' as const, content: 'Hello' }],
       maxTokens: 20,
-    });
-    expect(result).toMatchObject({ ok: false, kind: 'provider_error' });
-    expect(!result.ok && result.message).toMatch(/UNCONFIRMED/);
+    };
+
+    const first = await gateway.complete(req);
+    expect(first.ok).toBe(true);
+
+    const second = await gateway.complete(req);
+    expect(second.ok).toBe(true);
+    if (second.ok) {
+      expect(second.usage.cacheReadInputTokens).toBeGreaterThan(0);
+    }
+
+    expect(ledger.records).toHaveLength(2);
+    expect(ledger.records.every((r) => r.ok)).toBe(true);
   });
 });
