@@ -26,5 +26,24 @@ export default tseslint.config(
       '@typescript-eslint/consistent-type-imports': 'error',
     },
   },
+  {
+    // T0.4/CLAUDE.md rule 4: the only place `@anthropic-ai/sdk` may be
+    // imported. Every other package must go through packages/providers.
+    files: ['**/*.ts'],
+    ignores: ['packages/providers/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@anthropic-ai/sdk',
+              message: 'Import the LLM gateway from @abha/providers instead (CLAUDE.md rule 4) - never the SDK directly outside packages/providers.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettierConfig,
 );

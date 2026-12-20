@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -107,3 +108,35 @@ jobs:
           pnpm --filter @abha/db generate
           git diff --exit-code -- packages/db/migrations || \
             (echo "::error::drizzle-kit generate produced a diff - commit the migration." && exit 1)
+
+  llm-live-smoke:
+    name: llm-live-smoke
+    # T0.4: workflow_dispatch only, never on PRs or ordinary pushes - a real
+    # paid call to Anthropic, not part of the normal merge gate.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable corepack (pnpm version from packageManager)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm i --frozen-lockfile
+
+      - name: One live call per model tier (skipped, not failed, if no key is configured yet)
+        if: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+        env:
+          PROVIDER_MODE: live
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: pnpm --filter @abha/providers test:live
+
+      - name: No key configured - nothing to run
+        if: ${{ secrets.ANTHROPIC_API_KEY == '' }}
+        run: echo "ANTHROPIC_API_KEY secret not set yet - skipping the live smoke test (not a failure)."

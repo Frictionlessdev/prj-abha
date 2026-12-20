@@ -31,6 +31,11 @@ const EXCLUDED_FILE_PATTERNS = [
   /pnpm-lock\.yaml$/,
   // This scanner's own test needs literal example strings to scan for.
   /^scripts\/check-model-ids\.test\.ts$/,
+  // T0.4: recorded LLM response fixtures - the "model" field is data (what
+  // a response claimed its model was), not code choosing a model string.
+  // Scoped to this one path, not a bare "fixtures" name-exclude, so
+  // packages/contracts/src/fixtures/ (unrelated, T0.3) stays scanned.
+  /^packages\/providers\/fixtures\//,
 ];
 
 export interface ModelIdMatch {

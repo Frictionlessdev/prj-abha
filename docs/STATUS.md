@@ -62,7 +62,7 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 | Task | Status |
 |---|---|
 | T0.4a Mock gateway & fixture providers | Not started |
-| T0.4 LLM provider gateway | Not started |
+| T0.4 LLM provider gateway | **Functionally complete (20 Dec)** — 265/265 unit + 29/29 integration tests pass for real; commit pending (see "Currently executing") |
 | T0.6 Apps skeleton | Not started |
 | T5.1 Tutor policy prompt + builder (fixture-first) | Not started |
 | T1.1 NCERT PDF ingestion | Science done, Maths deferred by founder decision (see log below) |
@@ -95,6 +95,134 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 | H-02 NCERT PDFs & curriculum confirmation | **Science half done (17-19 Dec, past the 2 Dec target); Maths half deferred by founder decision (20 Dec), not just outstanding.** Science textbook in hand in **both languages**: English "Curiosity" at `content/ncert/SCI/` and Hindi "Jigyasa" at `content/ncert/SCI/hi/` (13 chapters + front matter each, gitignored), paired by chapter number in `content/ncert/manifest.json` (tracked in git, titles left `null` - extracted by ingestion, never guessed/machine-translated). Having the Hindi PDFs did **not** end up resolving `title_hi`: pdfjs-dist extracts the real "Jigyasa" PDFs as malformed Devanagari on every one of the 13 Science chapters (a legacy font encoding, confirmed real during T1.1, not a bug) - see T1.1's log below for why `chapter.title_hi` went nullable instead. **Maths PDFs and the CBSE 2026-27 curriculum doc: founder decided (20 Dec) not to pursue these now at all** - Maths subject processing is a future extension, picked up only once the rest of the solution is ready, not a task blocked on an external party. No further reminder needed on this until the founder revisits it. In Plane, stays `in_progress`. |
 
 ## Currently executing
+
+**T0.4 — packages/providers (LLM gateway).** Next task per CLAUDE.md's prescribed
+order (T0.1/T0.2/T0.3/T0.5 done) and the PRD dependency graph - flagged to the
+founder that T10.1 (agent harness) depends on this and its hard deadline (11 Dec)
+has already passed; T0.4 is now the most-depended-on remaining task (also
+unblocks T1.2, T1.3, T9.1, T2.4, T5.2, T5.8, T7.3, T8.4, T0.9).
+
+CrewAI PM + Engineering Lead planning run (same pattern as every prior task).
+PM step had real Plane write access this time (posted its own grounding comment,
+moved T0.4 to `in_progress` itself) - the "give the crew Plane access" change
+from an earlier plan-mode session is live. The Lead step still ran with
+`tools=[]` (the `None or empty` flakiness hit on the first attempt with full
+tools, same as every previous task), so its plan was never auto-posted - bridged
+it to Plane manually, same as always.
+
+Six founder decisions resolved before approval (CLAUDE.md rule 14):
+- **D1 server-side fallbacks**: default off until T0.8 confirms they work on our
+  account (the task text said enable them; the PM separately flagged T0.8 as the
+  actual verification step - the Lead reconciled this by making it a flag, not a
+  guess).
+- **D2 cache-write price multiplier**: stays UNCONFIRMED. Every cached request
+  will correctly `throw` via `requireConfirmed()` until a real figure is
+  supplied - this blocks live/record caching specifically, not the plan, not
+  replay-mode tests. Founder chose to defer rather than supply a guessed number.
+- **D3 `inference_geo`**: `'global'`, explicit in config with an `OQ-02` marker -
+  no India/APAC region exists from Anthropic yet, confirmed when founder asked
+  what the parameter even does before deciding.
+- **D4 `schoolId`/`agentRunId`** (needed for the ledger/budget checks, not in the
+  fixed §8.3 `LlmRequest`): a `.withContext()` factory wraps the gateway rather
+  than touching the spec'd interface - the Lead's own engineering call, not a
+  founder decision with real alternatives.
+- **D5 budget scope**: stays to the 3 caps already in `budgets.ts` (student
+  daily, agent-run, dev daily) - no new migration for a monthly cap or a
+  `routerReason` ledger column in this task; that lands with T0.9.
+- **D6 PII-guard hook**: ships with a minimal default (Indian-mobile regex +
+  empty injectable roster checker) - T7.3 replaces/extends it, not built in full
+  here.
+
+`ANTHROPIC_API_KEY` for the CI live-smoke job: founder will add it later, not
+blocking. Delivery in 6 small PRs (types/skeleton -> stop-reason/validate/cost
+-> budget/ledger/pii-guard -> record-replay/fixtures -> stream/batch -> CI),
+each green on `pnpm verify` independently - chosen specifically so T10.1 can
+start coding against the stable `LlmGateway` interface after PR 1 merges,
+rather than waiting for all 6.
+
+- **Implementation written directly** (same reasoning as every prior task -
+  every decision was already resolved by the approved plan + the 6 founder
+  decisions): all of `packages/providers/src/` - `llm.ts` (§8.3 types,
+  verbatim), `request-builder.ts`, `stop-reason.ts`, `validate.ts`,
+  `cost.ts`, `budget.ts`, `ledger.ts`, `pii-guard.ts`, `record-replay.ts`,
+  `gateway.ts` (the orchestrator - one file, not split into separate
+  `stream.ts`/`batch.ts` as the plan's file list suggested, since
+  `complete`/`stream`/`submitBatch`/`collectBatch` share too much closure
+  state - `ctx`, `deps`, `writeLedgerRow`, `runPreflight` - to split
+  cleanly; a file-layout call, not a scope change). Verified against the
+  real `@anthropic-ai/sdk` v1.23.0 types throughout (installed it and read
+  the actual `.d.ts` files for `output_config`/`cache_control`/`fallbacks`/
+  batch shapes rather than guessing the API surface).
+- **Real bugs found and fixed before they shipped**, each by re-reading the
+  Lead's own test spec against what I'd actually built, not just running
+  what I'd written: (1) `provider_call` has RLS (`FORCE ROW LEVEL
+  SECURITY`) - the first `ledger.ts` draft queried it directly, which
+  would have failed against real Postgres; fixed to route every
+  read/write through `withTenant()`, and added `schoolId` to every
+  `SpendReader` method's signature to make that possible. (2) The pipeline
+  only hashed the *built* SDK request, meaning a PII-blocked or
+  budget-refused call had no hash to log or replay against; refactored to
+  hash the *raw* request up front (tier/system/messages/output-schema/
+  effort/maxTokens, excluding `pseudoId`) so every exit path, including a
+  refusal before any build step, can log and look up fixtures consistently.
+  (3) `collectBatch()` never wrote a ledger row per item at all in the
+  first draft, despite the test spec explicitly requiring "each item gets
+  its own ledger row at batch pricing" - fixed by carrying each item's
+  tier/purpose/pseudoId through `BatchHandle.itemsByCustomId` so
+  `collectBatch` can cost and ledger each item independently of
+  `submitBatch`'s own call.
+- **Generated 2 synthetic fixtures by direct fixture-store writes**, not by
+  recording a live call (no API key available this session) - hand-crafted
+  tutor.turn and digest.parent scenarios with plausible token counts
+  (including `cacheReadInputTokens > 0`, satisfying that specific AC
+  structurally even though it's never been exercised against a real
+  model). `scripts/record-llm-fixtures.ts` and the live smoke test
+  (`test/live/smoke.live.test.ts`, wired into a new `llm-live-smoke` CI
+  job gated on `workflow_dispatch` + the `ANTHROPIC_API_KEY` secret) are
+  both written and pass an ad-hoc typecheck, but neither has ever actually
+  run - flagged clearly in the package README, not silently claimed as
+  tested.
+- **42 unit tests + 6 integration tests, all green against real Postgres**:
+  unit tests (`pnpm --filter @abha/providers test`) cover the request
+  builder, stop-reason/validation, cost (including the UNCONFIRMED-price
+  pre-flight throw), budget (soft/hard caps, agent-run, dev cap,
+  `ALLOW_OVERSPEND` scoping), the PII guard, record/replay hashing, and
+  the full gateway pipeline end to end in replay mode (including the
+  batch-ledger-row fix above, with its own dedicated test). Integration
+  tests (`pnpm test:db`, now runs both `@abha/db` and `@abha/providers`)
+  prove the real RLS-protected `provider_call` path: exact row counts and
+  field values for a success and for replay_miss/pii_blocked/refusal, the
+  student-daily hard cap from real seeded spend (and that a prior day's
+  spend correctly doesn't count), the agent-run cap, and that both
+  committed fixtures replay successfully and contain no phone-number-shaped
+  text.
+- **Two real, incidental findings while verifying, both fixed**: the T0.5
+  `check-model-ids` scanner correctly flagged the 2 new fixture JSON
+  files' `model` field (recorded response data, not hardcoded code) -
+  added a narrowly-scoped path exclusion (`packages/providers/fixtures/`,
+  not a bare `fixtures` directory-name exclude, since that would have also
+  silently hidden `packages/contracts/src/fixtures/`) after confirming the
+  distinction with the founder first rather than just editing a DoD gate
+  silently. Separately, `pnpm typecheck` had never included
+  `@abha/content-ingest` or (now) `@abha/providers` in one spot -
+  `@abha/providers` added to the chain.
+- **DevOps slice**: an eslint `no-restricted-imports` rule forbidding
+  `@anthropic-ai/sdk` outside `packages/providers` - verified for real by
+  planting a deliberate violation and confirming `pnpm lint` caught it
+  (same proof-the-gate-works pattern as T0.5's `check-model-ids`), then
+  removing the violation. `pnpm test:db` (CI's `db-integration` job)
+  automatically picks up the new provider integration tests with no CI
+  file changes needed, since it already ran the shared root script.
+- **Final verification, all genuinely green**: `pnpm verify` - 265/265
+  tests across 40 test files, lint/typecheck (now including
+  `@abha/providers`)/`check-model-ids` all clean. `pnpm test:db` - 29/29
+  integration tests (23 `@abha/db` + 6 `@abha/providers`) against real
+  Postgres.
+- **Not yet done**: commit, Plane comment, the live smoke test's actual
+  first real run (needs a founder-supplied `ANTHROPIC_API_KEY` and D2's
+  cache-write multiplier for the caching half of it).
+
+## T1.1 — completed (archived log)
 
 **T1.1 — NCERT PDF ingestion (Science scope, Maths deferred).** Founder narrowed
 scope explicitly: "start with Science... Maths will be added later." Plan approved

@@ -1,0 +1,12 @@
+{
+  "kind": "complete",
+  "outputText": "That's a great question! What happens if you count two fingers, then two more - how many do you have in total?",
+  "model": "claude-haiku-5-5",
+  "stopReason": "end_turn",
+  "usage": {
+    "inputTokens": 58,
+    "outputTokens": 28,
+    "cacheReadInputTokens": 42,
+    "cacheCreationInputTokens": 0
+  }
+}

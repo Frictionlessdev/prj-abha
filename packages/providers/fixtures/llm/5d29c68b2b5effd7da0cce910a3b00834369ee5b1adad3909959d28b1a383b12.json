@@ -1,0 +1,16 @@
+{
+  "kind": "stream",
+  "textDeltas": [
+    "Today your child practised fractions",
+    " and got 8 out of 10 right",
+    ", but found mixed numbers tricky."
+  ],
+  "model": "claude-sonnet-5-5",
+  "stopReason": "end_turn",
+  "usage": {
+    "inputTokens": 64,
+    "outputTokens": 34,
+    "cacheReadInputTokens": 50,
+    "cacheCreationInputTokens": 0
+  }
+}

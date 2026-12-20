@@ -10,7 +10,7 @@
   "scripts": {
     "verify": "pnpm lint && pnpm typecheck && pnpm check:model-ids && pnpm test",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit -p tsconfig.json && pnpm --filter @abha/db typecheck && pnpm --filter @abha/contracts typecheck && pnpm --filter @abha/config typecheck && pnpm --filter @abha/content-ingest typecheck",
+    "typecheck": "tsc --noEmit -p tsconfig.json && pnpm --filter @abha/db typecheck && pnpm --filter @abha/contracts typecheck && pnpm --filter @abha/config typecheck && pnpm --filter @abha/content-ingest typecheck && pnpm --filter @abha/providers typecheck",
     "test": "vitest run",
     "prepare": "git config core.hooksPath scripts/git-hooks",
     "check:model-ids": "tsx scripts/check-model-ids.ts",
@@ -18,7 +18,7 @@
     "smoke": "tsx scripts/smoke-page.ts",
     "db:migrate": "pnpm --filter @abha/db migrate",
     "db:seed": "pnpm --filter @abha/db seed",
-    "test:db": "pnpm --filter @abha/db test:int",
+    "test:db": "pnpm --filter @abha/db test:int && pnpm --filter @abha/providers test:int",
     "e2e": "tsx scripts/placeholder.ts e2e",
     "eval": "tsx scripts/placeholder.ts eval",
     "demo:reset": "tsx scripts/placeholder.ts demo:reset",
