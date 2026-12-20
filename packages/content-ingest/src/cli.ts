@@ -68,14 +68,26 @@ export async function runIngest(argv: string[]): Promise<number> {
     if (titleHiResult.malformedReason) {
       flags.push(`Hindi title extraction malformed (${titleHiResult.malformedReason}) - add title_hi_override to manifest.json for chapter ${chapter.number}`);
     }
-    if (titleEnResult.lowConfidence) {
-      flags.push(`English title looks truncated - verify against the printed book`);
-    }
-    if (!titleEnResult.title) {
-      flags.push(`English title extraction failed outright - chapter opener page layout not recognised`);
+
+    // An override always wins, even over a "successful" extraction - the
+    // PDF's own chapter-opener page layout isn't consistent enough to
+    // trust blindly (confirmed real: chapter 9 extracted a non-null,
+    // non-flagged title that was still missing a whole clause).
+    let titleEn = titleEnResult.title;
+    let titleEnSource: ChapterReport['titleEnSource'] = titleEn ? 'extracted' : 'missing';
+    if (chapter.titleEnOverride) {
+      titleEn = chapter.titleEnOverride;
+      titleEnSource = 'override';
+    } else {
+      if (titleEnResult.lowConfidence) {
+        flags.push(`English title looks truncated - verify against the printed book`);
+      }
+      if (!titleEnResult.title) {
+        flags.push(`English title extraction failed outright - chapter opener page layout not recognised`);
+      }
     }
 
-    const titleEn = titleEnResult.title ?? `Chapter ${chapter.number}`;
+    const resolvedTitleEn = titleEn ?? `Chapter ${chapter.number}`;
     if (!titleHi) {
       flags.push(`No Hindi title available (extraction failed and no override) - title_hi stored as NULL for chapter ${chapter.number}, backfill title_hi_override later`);
     }
@@ -87,7 +99,7 @@ export async function runIngest(argv: string[]): Promise<number> {
         {
           subjectCode,
           number: chapter.number,
-          titleEn,
+          titleEn: resolvedTitleEn,
           titleHi,
           ncertRef: `${bookLabel} — Chapter ${chapter.number}`,
         },
@@ -98,8 +110,9 @@ export async function runIngest(argv: string[]): Promise<number> {
     const pages = chunks.flatMap((c) => [c.pageFrom, c.pageTo]);
     chapters.push({
       number: chapter.number,
-      titleEn: titleEnResult.title,
-      titleEnLowConfidence: Boolean(titleEnResult.lowConfidence),
+      titleEn,
+      titleEnSource,
+      titleEnLowConfidence: Boolean(titleEnResult.lowConfidence) && titleEnSource !== 'override',
       titleHi,
       titleHiSource,
       chunkCount: chunks.length,

@@ -65,7 +65,7 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 | T0.4 LLM provider gateway | Not started |
 | T0.6 Apps skeleton | Not started |
 | T5.1 Tutor policy prompt + builder (fixture-first) | Not started |
-| T1.1 NCERT PDF ingestion | Science done, Maths not started (see log below) |
+| T1.1 NCERT PDF ingestion | Science done, Maths deferred by founder decision (see log below) |
 
 ### Wave 4 (after wave 3)
 
@@ -92,7 +92,7 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 
 | Task | Status |
 |---|---|
-| H-02 NCERT PDFs & curriculum confirmation | **Partial (17-19 Dec, past the 2 Dec target)** — Science textbook in hand in **both languages**: English "Curiosity" at `content/ncert/SCI/` and Hindi "Jigyasa" at `content/ncert/SCI/hi/` (13 chapters + front matter each, gitignored), paired by chapter number in `content/ncert/manifest.json` (tracked in git, titles left `null` - extracted by ingestion, never guessed/machine-translated). Having the Hindi PDFs did **not** end up resolving `title_hi`: pdfjs-dist extracts the real "Jigyasa" PDFs as malformed Devanagari on every one of the 13 Science chapters (a legacy font encoding, confirmed real during T1.1, not a bug) - see T1.1's log below for why `chapter.title_hi` went nullable instead. Maths PDFs and the CBSE 2026-27 curriculum doc still not obtained. Moved to `in_progress` in Plane. |
+| H-02 NCERT PDFs & curriculum confirmation | **Science half done (17-19 Dec, past the 2 Dec target); Maths half deferred by founder decision (20 Dec), not just outstanding.** Science textbook in hand in **both languages**: English "Curiosity" at `content/ncert/SCI/` and Hindi "Jigyasa" at `content/ncert/SCI/hi/` (13 chapters + front matter each, gitignored), paired by chapter number in `content/ncert/manifest.json` (tracked in git, titles left `null` - extracted by ingestion, never guessed/machine-translated). Having the Hindi PDFs did **not** end up resolving `title_hi`: pdfjs-dist extracts the real "Jigyasa" PDFs as malformed Devanagari on every one of the 13 Science chapters (a legacy font encoding, confirmed real during T1.1, not a bug) - see T1.1's log below for why `chapter.title_hi` went nullable instead. **Maths PDFs and the CBSE 2026-27 curriculum doc: founder decided (20 Dec) not to pursue these now at all** - Maths subject processing is a future extension, picked up only once the rest of the solution is ready, not a task blocked on an external party. No further reminder needed on this until the founder revisits it. In Plane, stays `in_progress`. |
 
 ## Currently executing
 
@@ -158,15 +158,37 @@ of `text` too, not just in the new column.
   titles fail outright (an infographic-collage opener page breaks the title-window
   heuristic that works on every other chapter); chapters 2/8/9's titles have a
   stray chapter-number digit or a watermark-interrupted gap, same root cause as
-  chapter 1's confirmed "Investigative 1" decorative label sharing a title line's
-  x-position. 42 unit tests cover the pure-logic modules (ids, devanagari, layout,
-  math, tables, chunker, manifest) against synthetic in-memory fixtures; no synthetic
-  PDF files were authored for file-level integration tests, since the real 13-
-  chapter run already gives stronger, real evidence for AC1/AC2/AC3 than a synthetic
-  fixture would.
-- **Not yet done**: `packages/content-ingest/README.md`, commit, Plane comment.
-  Maths ingestion stays out of scope until its PDFs and the CBSE 2026-27 curriculum
-  document arrive (H-02's remaining gap).
+  chapter 1's "Investigative 1" label sharing a title line's x-position (later
+  found to be a real word in the title, not pure decoration - see below). 42
+  unit tests cover the pure-logic modules (ids, devanagari, layout, math, tables,
+  chunker, manifest) against synthetic in-memory fixtures; no synthetic PDF files
+  were authored for file-level integration tests, since the real 13-chapter run
+  already gives stronger, real evidence for AC1/AC2/AC3 than a synthetic fixture
+  would.
+- **Committed**: `ff3b64f` (migration) and `e3358bc` (`@abha/content-ingest`
+  package), both pushed to `main`. Plane comments posted on T1.1 and H-02.
+- **Maths deferred by founder decision (20 Dec)**, not just blocked on PDFs
+  arriving: Maths subject processing is a future extension, picked up only
+  once the rest of the solution is ready. Same pipeline, not a new code path,
+  when resumed - no standing reminder needed on this until revisited.
+- **H-02's curriculum half confirmed (20 Dec)**: founder provided Manav
+  Rachna's own Grade 8 Science academic planning doc (`.docx`, gitignored at
+  `content/curriculum-source/SCI/`, same treatment as the NCERT PDFs). It
+  contains the complete, authoritative English title for all 13 chapters -
+  which directly resolved every English-title gap from the real run above,
+  including chapters 3 and 12's outright extraction failures. Added
+  `titleEnOverride` to the manifest schema (same pattern as `titleHiOverride`,
+  always wins over extraction - confirmed the PDF's own chapter-opener layout
+  isn't reliable enough to trust even when extraction "succeeds": chapter 9's
+  extracted title was non-null and not flagged low-confidence, yet still
+  silently dropped a whole clause). Also resolves the chapter-1 "Investigative
+  1" ambiguity noted above: the real title is "Exploring the **Investigative**
+  World of Science" - a real word rendered large for emphasis, not a decorative
+  watermark as first assumed from the PDF alone. Re-ran the real ingest;
+  `chapter.title_en` now correct for all 13 Science chapters in the dev DB,
+  verified directly via `psql`. The doc also contains a month-by-chapter pacing
+  table - relevant to T1.6, not modelled here. Hindi titles are untouched by
+  this (English-only document).
 
 ## T0.5 — completed (archived log)
 

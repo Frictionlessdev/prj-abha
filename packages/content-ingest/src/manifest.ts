@@ -7,6 +7,16 @@ export interface ManifestChapter {
   fileHi: string;
   titleEn: string | null;
   titleHi: string | null;
+  /**
+   * Authoritative English title from a source outside the PDF itself (e.g.
+   * the school's own curriculum/pacing document) - preferred over the
+   * PDF's own extracted title whenever present, since the chapter-opener
+   * page's graphic design can't be parsed reliably for every chapter
+   * (confirmed real: chapters 3 and 12 fail extraction outright, several
+   * others pick up a stray chapter-number digit or drop a word under a
+   * decorative watermark).
+   */
+  titleEnOverride?: string;
   /** Founder-entered escape hatch for a chapter whose Hindi title fails the Devanagari well-formedness check. Never auto-translated. */
   titleHiOverride?: string;
 }

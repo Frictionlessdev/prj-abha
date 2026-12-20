@@ -12,3 +12,9 @@ semantic-review/2026-12-13-120936-review.md
 # content/ncert (T1.1, PRD repo layout): source PDFs are gitignored, the
 # manifest describing them is not.
 content/ncert/**/*.pdf
+
+# content/curriculum-source (H-02's other half, the raw CBSE 2026-27
+# curriculum/syllabus doc): same treatment - gitignored source, tracked
+# manifest. Not content/curriculum/, which the PRD reserves for T1.3's
+# generated concept-graph JSON output.
+content/curriculum-source/**/*.docx

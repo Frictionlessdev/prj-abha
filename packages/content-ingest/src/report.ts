@@ -1,6 +1,7 @@
 export interface ChapterReport {
   number: number;
   titleEn: string | null;
+  titleEnSource: 'extracted' | 'override' | 'missing';
   titleEnLowConfidence: boolean;
   titleHi: string | null;
   titleHiSource: 'extracted' | 'override' | 'missing';
@@ -29,7 +30,7 @@ export function printReport(
   io.stdout(`${'='.repeat(70)}\n`);
 
   for (const ch of report.chapters) {
-    io.stdout(`\nChapter ${ch.number}: ${ch.titleEn ?? '(English title extraction failed)'}`);
+    io.stdout(`\nChapter ${ch.number} (${ch.titleEnSource}): ${ch.titleEn ?? '(English title extraction failed)'}`);
     io.stdout(ch.titleEnLowConfidence ? ' [low confidence - verify against the printed book]\n' : '\n');
     io.stdout(
       `  Hindi title (${ch.titleHiSource}): ${ch.titleHi ?? '(missing - add title_hi_override to manifest.json)'}\n`,

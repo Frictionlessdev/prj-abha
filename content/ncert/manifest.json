@@ -1,5 +1,5 @@
 {
-  "_comment": "Inventory of source NCERT PDFs for T1.1 ingestion (H-02). PDFs themselves are gitignored (content/ncert/**/*.pdf); this manifest is tracked so T1.1 has a real file list instead of re-discovering the folder. titleEn/titleHi are left null - NCERT's filenames don't encode them; T1.1's ingestion extracts them from each chapter's own PDF (English from the top-level file, Hindi from the paired file under hi/) rather than having them guessed or machine-translated here.",
+  "_comment": "Inventory of source NCERT PDFs for T1.1 ingestion (H-02). PDFs themselves are gitignored (content/ncert/**/*.pdf); this manifest is tracked so T1.1 has a real file list instead of re-discovering the folder. titleEn/titleHi are left null - NCERT's filenames don't encode them; T1.1's ingestion extracts them from each chapter's own PDF (English from the top-level file, Hindi from the paired file under hi/) rather than having them guessed or machine-translated here. titleEnOverride is sourced from Manav Rachna's own academic planning doc (content/curriculum-source/SCI/) and always wins over extraction - the PDF chapter-opener page layout isn't consistent enough to trust blindly (confirmed real: chapters 3/12 fail extraction outright, several others pick up a stray chapter-number digit or drop a word under a decorative watermark).",
   "subjects": {
     "SCI": {
       "book": { "en": "Curiosity (NCERT Grade 8 Science, NCF-SE 2026-27)", "hi": "Jigyasa" },
@@ -9,19 +9,19 @@
         "hi": { "dir": "hi", "frontMatter": "hhcu1ps.pdf" }
       },
       "chapters": [
-        { "number": 1, "fileEn": "hecu101.pdf", "fileHi": "hi/hhcu101.pdf", "titleEn": null, "titleHi": null },
-        { "number": 2, "fileEn": "hecu102.pdf", "fileHi": "hi/hhcu102.pdf", "titleEn": null, "titleHi": null },
-        { "number": 3, "fileEn": "hecu103.pdf", "fileHi": "hi/hhcu103.pdf", "titleEn": null, "titleHi": null },
-        { "number": 4, "fileEn": "hecu104.pdf", "fileHi": "hi/hhcu104.pdf", "titleEn": null, "titleHi": null },
-        { "number": 5, "fileEn": "hecu105.pdf", "fileHi": "hi/hhcu105.pdf", "titleEn": null, "titleHi": null },
-        { "number": 6, "fileEn": "hecu106.pdf", "fileHi": "hi/hhcu106.pdf", "titleEn": null, "titleHi": null },
-        { "number": 7, "fileEn": "hecu107.pdf", "fileHi": "hi/hhcu107.pdf", "titleEn": null, "titleHi": null },
-        { "number": 8, "fileEn": "hecu108.pdf", "fileHi": "hi/hhcu108.pdf", "titleEn": null, "titleHi": null },
-        { "number": 9, "fileEn": "hecu109.pdf", "fileHi": "hi/hhcu109.pdf", "titleEn": null, "titleHi": null },
-        { "number": 10, "fileEn": "hecu110.pdf", "fileHi": "hi/hhcu110.pdf", "titleEn": null, "titleHi": null },
-        { "number": 11, "fileEn": "hecu111.pdf", "fileHi": "hi/hhcu111.pdf", "titleEn": null, "titleHi": null },
-        { "number": 12, "fileEn": "hecu112.pdf", "fileHi": "hi/hhcu112.pdf", "titleEn": null, "titleHi": null },
-        { "number": 13, "fileEn": "hecu113.pdf", "fileHi": "hi/hhcu113.pdf", "titleEn": null, "titleHi": null }
+        { "number": 1, "fileEn": "hecu101.pdf", "fileHi": "hi/hhcu101.pdf", "titleEn": null, "titleHi": null, "titleEnOverride": "Exploring the Investigative World of Science" },
+        { "number": 2, "fileEn": "hecu102.pdf", "fileHi": "hi/hhcu102.pdf", "titleEn": null, "titleHi": null, "titleEnOverride": "The Invisible Living World - Beyond our Naked Eyes" },
+        { "number": 3, "fileEn": "hecu103.pdf", "fileHi": "hi/hhcu103.pdf", "titleEn": null, "titleHi": null, "titleEnOverride": "Health - The Ultimate Treasure" },
+        { "number": 4, "fileEn": "hecu104.pdf", "fileHi": "hi/hhcu104.pdf", "titleEn": null, "titleHi": null, "titleEnOverride": "Electricity - Magnetic and Heating Effects" },
+        { "number": 5, "fileEn": "hecu105.pdf", "fileHi": "hi/hhcu105.pdf", "titleEn": null, "titleHi": null, "titleEnOverride": "Exploring Forces" },
+        { "number": 6, "fileEn": "hecu106.pdf", "fileHi": "hi/hhcu106.pdf", "titleEn": null, "titleHi": null, "titleEnOverride": "Pressure, Winds, Storms and Cyclones" },
+        { "number": 7, "fileEn": "hecu107.pdf", "fileHi": "hi/hhcu107.pdf", "titleEn": null, "titleHi": null, "titleEnOverride": "Particulate Nature of Matter" },
+        { "number": 8, "fileEn": "hecu108.pdf", "fileHi": "hi/hhcu108.pdf", "titleEn": null, "titleHi": null, "titleEnOverride": "Nature of Matter - Elements, Compounds and Mixtures" },
+        { "number": 9, "fileEn": "hecu109.pdf", "fileHi": "hi/hhcu109.pdf", "titleEn": null, "titleHi": null, "titleEnOverride": "The Amazing World of Solutes, Solvents and Solutions" },
+        { "number": 10, "fileEn": "hecu110.pdf", "fileHi": "hi/hhcu110.pdf", "titleEn": null, "titleHi": null, "titleEnOverride": "Light - Mirrors and Lenses" },
+        { "number": 11, "fileEn": "hecu111.pdf", "fileHi": "hi/hhcu111.pdf", "titleEn": null, "titleHi": null, "titleEnOverride": "Keeping Time with the Skies" },
+        { "number": 12, "fileEn": "hecu112.pdf", "fileHi": "hi/hhcu112.pdf", "titleEn": null, "titleHi": null, "titleEnOverride": "How Nature Works in Harmony" },
+        { "number": 13, "fileEn": "hecu113.pdf", "fileHi": "hi/hhcu113.pdf", "titleEn": null, "titleHi": null, "titleEnOverride": "Our Home: Earth, a Unique Life Sustaining Planet" }
       ]
     },
     "MATH": {
@@ -29,11 +29,11 @@
       "confirmed": false,
       "languages": {},
       "chapters": [],
-      "note": "Not downloaded yet (H-02, founder confirmed 17 Dec) - T1.1 cannot ingest Maths until this is filled in."
+      "note": "Deferred by founder decision (20 Dec): Maths subject processing is a future extension, picked up only once the rest of the solution is ready - not just waiting on PDFs to arrive. Same pipeline, not a new code path, once resumed."
     }
   },
   "curriculum": {
-    "confirmed": false,
-    "note": "CBSE 2026-27 curriculum document not yet confirmed (H-02's other half)."
+    "confirmed": true,
+    "note": "Science half confirmed 20 Dec: Manav Rachna's own Grade 8 Science academic planning doc for 2026-27, at content/curriculum-source/SCI/ (gitignored .docx, same treatment as the NCERT PDFs). Confirms the book (NCERT Curiosity) and all 13 chapter titles (used as titleEnOverride above), plus a month-by-chapter pacing table (T1.6's concern, not modelled here). Maths curriculum still not confirmed - deferred with the rest of Maths."
   }
 }
