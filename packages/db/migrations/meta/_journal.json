@@ -15,6 +15,20 @@
       "when": 1797144622000,
       "tag": "0001_roles_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797671109890,
+      "tag": "0002_careless_nighthawk",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797685035327,
+      "tag": "0003_sharp_kang",
+      "breakpoints": true
     }
   ]
 }

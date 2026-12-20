@@ -7,3 +7,8 @@ dist/
 .turbo/
 *.log
 plane-backup
+semantic-review/2026-12-13-120936-review.md
+
+# content/ncert (T1.1, PRD repo layout): source PDFs are gitignored, the
+# manifest describing them is not.
+content/ncert/**/*.pdf

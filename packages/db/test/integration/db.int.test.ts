@@ -336,7 +336,7 @@ describe('I16-I21: column-level constraints', () => {
   it('I20: content_chunk.tsv is populated and not directly writable', async () => {
     const id = randomUUID();
     await owner.query(
-      'insert into content_chunk (id, chapter_id, page_from, page_to, "text", concept_ids) values ($1,$2,1,2,$3,$4)',
+      'insert into content_chunk (id, chapter_id, ordinal, page_from, page_to, "text", concept_ids) values ($1,$2,0,1,2,$3,$4)',
       [id, chapterId, 'square roots and prime factorisation', ['CBSE8.MATH.CH03.C02']],
     );
     const { rows } = await owner.query('select tsv from content_chunk where id = $1', [id]);

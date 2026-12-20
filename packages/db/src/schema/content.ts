@@ -38,18 +38,32 @@ export const subject = pgTable('subject', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const chapter = pgTable('chapter', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  subjectId: uuid('subject_id')
-    .notNull()
-    .references(() => subject.id),
-  number: integer('number').notNull(),
-  titleEn: text('title_en').notNull(),
-  titleHi: text('title_hi').notNull(),
-  ncertRef: text('ncert_ref').notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const chapter = pgTable(
+  'chapter',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    subjectId: uuid('subject_id')
+      .notNull()
+      .references(() => subject.id),
+    number: integer('number').notNull(),
+    titleEn: text('title_en').notNull(),
+    // T1.1: made nullable (was NOT NULL since T0.2) - the real NCERT Hindi
+    // "Jigyasa" PDFs extract as malformed Devanagari via pdfjs-dist on
+    // every one of the 13 Science chapters (confirmed real, not a bug: a
+    // legacy font encoding, not a true Unicode Devanagari text layer), so
+    // requiring a well-formed title_hi up front blocked English-only
+    // ingestion entirely. Hindi titles now backfill later via a human-
+    // entered `title_hi_override` in content/ncert/manifest.json.
+    titleHi: text('title_hi'),
+    ncertRef: text('ncert_ref').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    // T1.1: the natural key an idempotent re-ingest upserts on.
+    uniqueSubjectNumber: unique('chapter_subject_id_number_unique').on(t.subjectId, t.number),
+  }),
+);
 
 /**
  * `id` is the concept id itself (e.g. `CBSE8.MATH.CH03.C02`), per ADR-05 -
@@ -119,6 +133,14 @@ export const contentChunk = pgTable(
     chapterId: uuid('chapter_id')
       .notNull()
       .references(() => chapter.id),
+    // T1.1: 0-based position within the chapter - the other half of the
+    // natural key an idempotent re-ingest upserts on (with chapterId).
+    ordinal: integer('ordinal').notNull(),
+    // T1.1: the detected section heading this chunk falls under, or NULL for
+    // content before a chapter's first heading. Also duplicated as the first
+    // line of `text` itself (founder decision) so a consumer reading `text`
+    // alone stays self-describing.
+    sectionTitle: text('section_title'),
     pageFrom: integer('page_from').notNull(),
     pageTo: integer('page_to').notNull(),
     text: text('text').notNull(),
@@ -130,6 +152,7 @@ export const contentChunk = pgTable(
   },
   (t) => ({
     tsvGinIdx: index('content_chunk_tsv_gin_idx').using('gin', t.tsv),
+    uniqueChapterOrdinal: unique('content_chunk_chapter_id_ordinal_unique').on(t.chapterId, t.ordinal),
   }),
 );
 

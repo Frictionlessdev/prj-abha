@@ -1,0 +1,1 @@
+ALTER TABLE "chapter" ALTER COLUMN "title_hi" DROP NOT NULL;
