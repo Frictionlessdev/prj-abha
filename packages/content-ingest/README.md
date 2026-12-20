@@ -57,9 +57,16 @@ it lists to already exist on disk (gitignored - not tracked in this repo).
 - A genuine 2D stacked equation (e.g. a fraction laid out as three separate
   text rows rather than inline text) doesn't linearise correctly - flagged
   as a possibly-mis-linearised line rather than attempting full 2D layout.
-- Hindi title extraction fails the Devanagari well-formedness check on every
-  real "Jigyasa" chapter PDF (confirmed systemic: a legacy font encoding).
-  `chapter.title_hi` is nullable for exactly this reason; a human backfills
-  it via `title_hi_override` in `content/ncert/manifest.json` when available.
-  The check is syntactic, not semantic - it cannot catch well-formed-but-
-  wrong Hindi text.
+- Hindi title extraction is deliberately not attempted (founder decision, 20
+  Dec): Manav Rachna is English-medium and all terms are taught in English.
+  `chapter.title_hi` stays NULL for every chapter by decision, not as an open
+  gap. This isn't a workaround for a fixable bug: confirmed via two
+  independent extraction engines (pdfjs-dist, poppler's `pdftotext`) that the
+  real "Jigyasa" PDFs' Devanagari text doesn't round-trip cleanly through
+  per-glyph text extraction - a genuine complex-script-shaping limitation
+  (conjunct half-forms and reordered matras), not a library-specific bug.
+  The `hi/` PDFs, the Devanagari well-formedness checker
+  (`normalise/devanagari.ts`), and `titleHiOverride` in the manifest schema
+  are all kept working, not removed, for when Hindi tutoring/digest work
+  resumes (FR-TUT-01, FR-LOOP-01) - that work generates Hindi text itself
+  rather than extracting it from this PDF, so it's unaffected by this gap.

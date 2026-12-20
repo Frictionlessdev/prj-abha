@@ -49,25 +49,25 @@ export async function runIngest(argv: string[]): Promise<number> {
 
   const chapters: ChapterReport[] = [];
 
-  for (const { chapter, pathEn, pathHi } of resolved) {
+  for (const { chapter, pathEn } of resolved) {
     const docEn = await extractPdf(pathEn);
     const chunks = chunkDocument(docEn.pages);
 
     const titleEnResult = await extractChapterTitle(pathEn, 'en');
-    const titleHiResult = await extractChapterTitle(pathHi, 'hi');
 
     const flags: string[] = [];
     for (const chunk of chunks) flags.push(...chunk.flags);
 
-    let titleHi = titleHiResult.title;
-    let titleHiSource: ChapterReport['titleHiSource'] = titleHi ? 'extracted' : 'missing';
-    if (!titleHi && chapter.titleHiOverride) {
-      titleHi = chapter.titleHiOverride;
-      titleHiSource = 'override';
-    }
-    if (titleHiResult.malformedReason) {
-      flags.push(`Hindi title extraction malformed (${titleHiResult.malformedReason}) - add title_hi_override to manifest.json for chapter ${chapter.number}`);
-    }
+    // Hindi title extraction is deliberately not attempted (founder decision,
+    // 20 Dec): Manav Rachna is English-medium and all terms are taught in
+    // English, and the real "Jigyasa" PDFs' Devanagari extraction is
+    // confirmed broken via two independent engines (pdfjs-dist, poppler),
+    // not fixable by switching libraries. `chapter.title_hi` stays NULL by
+    // decision, not as an open gap - a manifest `titleHiOverride` still wins
+    // if one is ever added (e.g. when Hindi tutoring/digest work resumes),
+    // kept working for forward compatibility even though none exist today.
+    const titleHi = chapter.titleHiOverride ?? null;
+    const titleHiSource: ChapterReport['titleHiSource'] = chapter.titleHiOverride ? 'override' : 'not_pursued';
 
     // An override always wins, even over a "successful" extraction - the
     // PDF's own chapter-opener page layout isn't consistent enough to
@@ -88,9 +88,6 @@ export async function runIngest(argv: string[]): Promise<number> {
     }
 
     const resolvedTitleEn = titleEn ?? `Chapter ${chapter.number}`;
-    if (!titleHi) {
-      flags.push(`No Hindi title available (extraction failed and no override) - title_hi stored as NULL for chapter ${chapter.number}, backfill title_hi_override later`);
-    }
 
     let upsertCounts = { chapterInserted: false, chunksInserted: 0, chunksUpdated: 0, chunksUnchanged: 0, chunksDeleted: 0 };
     if (db) {

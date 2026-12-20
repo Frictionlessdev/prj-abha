@@ -4,7 +4,8 @@ export interface ChapterReport {
   titleEnSource: 'extracted' | 'override' | 'missing';
   titleEnLowConfidence: boolean;
   titleHi: string | null;
-  titleHiSource: 'extracted' | 'override' | 'missing';
+  /** 'not_pursued': founder decision (20 Dec) - Manav Rachna is English-medium, and real Hindi PDF extraction is confirmed broken across two independent engines. Distinct from 'missing' (a to-do) - this is a decided outcome. */
+  titleHiSource: 'extracted' | 'override' | 'missing' | 'not_pursued';
   chunkCount: number;
   pageRange: [number, number] | null;
   chunksInserted: number;
@@ -32,9 +33,9 @@ export function printReport(
   for (const ch of report.chapters) {
     io.stdout(`\nChapter ${ch.number} (${ch.titleEnSource}): ${ch.titleEn ?? '(English title extraction failed)'}`);
     io.stdout(ch.titleEnLowConfidence ? ' [low confidence - verify against the printed book]\n' : '\n');
-    io.stdout(
-      `  Hindi title (${ch.titleHiSource}): ${ch.titleHi ?? '(missing - add title_hi_override to manifest.json)'}\n`,
-    );
+    const hindiTitleText =
+      ch.titleHi ?? (ch.titleHiSource === 'not_pursued' ? '(not pursued - English-medium school, decision 20 Dec)' : '(missing - add title_hi_override to manifest.json)');
+    io.stdout(`  Hindi title (${ch.titleHiSource}): ${hindiTitleText}\n`);
     io.stdout(`  Chunks: ${ch.chunkCount}${ch.pageRange ? ` (pages ${ch.pageRange[0]}-${ch.pageRange[1]})` : ''}\n`);
     io.stdout(
       `  DB: +${ch.chunksInserted} inserted, ~${ch.chunksUpdated} updated, =${ch.chunksUnchanged} unchanged, -${ch.chunksDeleted} deleted stale\n`,
