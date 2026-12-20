@@ -222,6 +222,27 @@ importers:
         specifier: ^3.0.0
         version: 3.2.7(@types/node@22.20.7)(supports-color@7.2.0)(tsx@4.23.15)
 
+  packages/agents:
+    dependencies:
+      '@abha/config':
+        specifier: workspace:*
+        version: link:../config
+      '@abha/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@abha/db':
+        specifier: workspace:*
+        version: link:../db
+      '@abha/providers':
+        specifier: workspace:*
+        version: link:../providers
+      drizzle-orm:
+        specifier: ^0.38.0
+        version: 0.38.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+      zod:
+        specifier: 4.0.0
+        version: 4.0.0
+
   packages/config:
     dependencies:
       '@abha/contracts':

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { LlmUsage } from './llm.js';
+import type { LlmContentBlock, LlmUsage } from './llm.js';
 
 /** Recursively sorts object keys so the same logical request always hashes the same, regardless of insertion order. */
 function canonicalize(value: unknown): unknown {
@@ -32,6 +32,8 @@ export interface RecordedComplete {
   model: string;
   stopReason: string | null;
   usage: LlmUsage;
+  /** T10.1: present when the request used tools - the structured content (including tool_use blocks) a tool-calling caller needs. */
+  content?: LlmContentBlock[];
 }
 
 export interface RecordedStream {

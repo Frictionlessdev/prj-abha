@@ -79,7 +79,7 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 | T1.8 Content-prep agent A5 | Not started |
 | T0.8 Day-1 provider check | Not started — blocked on human task H-07 until 2 Dec |
 | T9.1 Eval runner framework | Not started |
-| T10.1 Agent harness — **critical path, hard deadline 11 Dec** | Not started |
+| T10.1 Agent harness — **critical path, hard deadline 11 Dec (passed)** | **Functionally complete (20 Dec)** — FR-AGT-01 AC1–AC3 pass for real (56 unit + 3 integration tests against real Postgres); commit pending (see "Currently executing") |
 
 ### Wave 5
 
@@ -221,6 +221,93 @@ rather than waiting for all 6.
 - **Not yet done**: commit, Plane comment, the live smoke test's actual
   first real run (needs a founder-supplied `ANTHROPIC_API_KEY` and D2's
   cache-write multiplier for the caching half of it).
+
+**T10.1 — packages/agents (agent harness, FR-AGT-01).** Critical path; its 11 Dec
+deadline had already passed when T0.4 unblocked it. CrewAI PM + Engineering Lead
+planning (PM had real Plane write access and posted its own grounding comment on
+PRJAB-94 flagging that the task's literal Done-when lists only AC1–AC3, though G1
+also wants AC4's full 30-probe red-team run; the Lead hit the familiar `None or
+empty` flakiness on its first full-tools attempt, same `tools=[]` mitigation as
+every prior task, plan bridged to Plane manually).
+
+- **Real PRD §8.7 "Agent contracts" spec read directly, not approximated**: the
+  Lead's own plan explicitly flagged it had no doc access and asked for §8.7
+  to be checked before implementation. Found and corrected 3 real discrepancies:
+  `AgentTool.access` is a flat 4-value enum (`'read'|'write_own_artifact'|
+  'write_flag'|'calls_agent'`, not a guessed 2-value split); `AgentRunContext.
+  trigger: {kind:'job'|'turn', ref}` was missing from the Lead's design
+  entirely; the field is `AgentTool.input` (not `schema`), and `AgentSpec` also
+  has an `output?` field. §8.7 also has two real gaps found nowhere else in the
+  PRD: `AgentStreamEvent`'s shape is never defined, and `AgentSpec` has no field
+  for how `input: unknown` becomes an initial prompt.
+- **Seven founder decisions resolved before approval**: `maxInr` holds paise
+  internally despite its name (matches every other money field in this
+  codebase, documented as a minor PRD naming inconsistency, not a unit change);
+  D1 `LlmRequest.tools`/`toolChoice` added additively in `packages/providers`;
+  D2 ~15 synthetic injection probes prove AC4's mechanism here, the full
+  30-probe red-team set against a live model is T9.5's job via this task's
+  reusable probe-runner; D3 the test agent writes `agent_id='A6'` with a
+  distinct test-only version, confined to the test DB; D4 `AgentRuntime.
+  stream()` is declared per §8.7 but stubbed `NotImplemented` until T5.2 needs
+  it for real; D5 `maxToolResultBytes` added to the existing A1–A4
+  `AGENT_LIMITS` entries, no new A6 entry; D6 every stop reason maps onto
+  `agent_run.status`/`fallback_reason`, no new `agent_step.kind`, no migration.
+- **Manual tool-calling loop, not the SDK's own tool runner**: CLAUDE.md rule 4
+  (no `@anthropic-ai/sdk` outside `packages/providers`) directly conflicts with
+  §6A.5's own suggestion to use the SDK's native runner - resolved by driving
+  the loop in `packages/agents` through repeated `LlmGateway.complete()` calls.
+- **Two real bugs found and fixed via test-driven discovery, before anything
+  shipped**: (1) UTF-8 byte-boundary truncation (`truncateToolResult`) used
+  `Buffer.subarray(0,n).toString('utf-8')`, which inserts a U+FFFD replacement
+  character instead of cleanly dropping a slice that lands mid-character -
+  fixed by backing off up to 3 bytes until the decode contains no replacement
+  character. (2) Step double-counting: tool invocations were incrementing the
+  same budget counter enforced against `maxSteps`, so one logical round (model
+  call + tool call) consumed 2 steps instead of 1, contradicting §6A.5's literal
+  "checked before every model call" - fixed with two separate counters (a
+  budget counter incremented only on model calls, a trace-index counter
+  incremented on every traced action), which also moved the `'fallback'` vs
+  `'error'` distinction (D6) out of the loop and into `runtime.ts`, since only
+  the code that actually invokes `spec.fallback()` can tell whether it
+  succeeded or threw.
+- **Critical, cross-cutting RLS enforcement gap found and fixed**: the new
+  tenant-isolation integration test (a different cross-tenant probe than any
+  existing test - every prior test relied on WHERE-clause filtering, not an
+  actual cross-tenant read) expected 0 rows visible under a different
+  `schoolId`, got 4. Root-caused, not assumed: `DATABASE_URL` connects as the
+  Postgres superuser, which bypasses RLS unconditionally regardless of `FORCE
+  ROW LEVEL SECURITY`; `0001_roles_rls.sql`'s `school_isolation` policies are
+  scoped `TO abha_app` specifically; `packages/db`'s `withTenant()` (used by
+  every tenant-scoped query since T0.2, including T0.4's `ledger.ts` and this
+  task's `trace.ts`) never adopted that role, only set `app.school_id` via
+  `set_config`. Founder confirmed the fix scope explicitly: "Fix withTenant()
+  now, as part of T10.1." Fixed by adding `set local role abha_app` as the
+  first statement inside `withTenant()`'s transaction
+  (`packages/db/src/client.ts`) - transaction-local, matches the existing
+  `asApp()` helper pattern already correct in `db.int.test.ts`. Verified with
+  no regression: the new tenant-isolation test now passes; `packages/agents`'
+  full integration suite (3/3), `packages/providers`' integration suite (6/6,
+  T0.4's ledger/budget tests), and `packages/db`'s own integration suite
+  (23/23) all still pass; full `pnpm verify` (332/332 unit tests) and
+  `pnpm test:db` (32/32 integration tests) both green.
+- **56 unit tests, all green**: tool registry (including the forbidden-
+  student-ID-argument detector proving AC2 statically), scoped binding,
+  untrusted-input sanitization + the 15-probe injection runner (AC4's
+  mechanism), limits/truncation, the manual loop, fallback mapping, and the
+  runtime composition layer (AC1: max-steps and max-₹ overruns are stopped and
+  their fallback runs; a refusal routes to `'fallback'` status, not
+  `'stopped_budget'`; a fallback that itself throws ends the run as `'error'`
+  and rethrows; `stream()` throws `NotImplemented`, not silently returning
+  empty output).
+- **3 integration tests against real, RLS-protected Postgres**: a successful
+  run writes exactly one `agent_run` row and correctly ordered model/tool
+  `agent_step` rows; AC3 - the same trajectory, replayed from the same
+  fixtures in a second independent run, produces an identical output and step
+  sequence; the tenant-isolation test above.
+- **Not yet done**: commit, Plane comment. AC4's full 30-probe red-team set
+  against a live model (T9.5, per D2) and `stream()`'s real implementation
+  (T5.2, per D4) are explicitly out of this task's scope, not silently
+  skipped gaps.
 
 ## T1.1 — completed (archived log)
 

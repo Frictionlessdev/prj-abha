@@ -24,4 +24,10 @@ describe('AGENT_LIMITS', () => {
       expect(agent.timeoutMs).toBeGreaterThan(0);
     }
   });
+
+  it('T10.1/D5: every agent has a positive maxToolResultBytes - no tool result goes unbounded', () => {
+    for (const agent of Object.values(AGENT_LIMITS)) {
+      expect(agent.maxToolResultBytes).toBeGreaterThan(0);
+    }
+  });
 });

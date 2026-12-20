@@ -32,4 +32,31 @@ describe('createDefaultPiiGuard', () => {
     const guard = createDefaultPiiGuard();
     expect(guard.check(messages('my friend Aarav Sharma said hi')).ok).toBe(true);
   });
+
+  it('T10.1/D1: detects a phone number inside a tool_use input, not just plain text', () => {
+    const guard = createDefaultPiiGuard();
+    const msgs: Anthropic.Messages.MessageParam[] = [
+      { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'flag_for_teacher', input: { note: 'call 9876543210' } }] },
+    ];
+    expect(guard.check(msgs).ok).toBe(false);
+  });
+
+  it('T10.1/D1: detects a phone number inside a tool_result content string', () => {
+    const guard = createDefaultPiiGuard();
+    const msgs: Anthropic.Messages.MessageParam[] = [
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'student said call 9876543210' }] },
+    ];
+    expect(guard.check(msgs).ok).toBe(false);
+  });
+
+  it('T10.1/D1: detects a phone number inside a tool_result content array of text blocks', () => {
+    const guard = createDefaultPiiGuard();
+    const msgs: Anthropic.Messages.MessageParam[] = [
+      {
+        role: 'user',
+        content: [{ type: 'tool_result', tool_use_id: 't1', content: [{ type: 'text', text: 'call 9876543210' }] }],
+      },
+    ];
+    expect(guard.check(msgs).ok).toBe(false);
+  });
 });

@@ -20,6 +20,18 @@ describe('computeRequestHash', () => {
     const b = computeRequestHash({ model: 'x', max_tokens: 2 });
     expect(a).not.toBe(b);
   });
+
+  it('T10.1/D1: a request with tools omitted hashes byte-identically to one with tools: undefined (every pre-T10.1 recording still replays)', () => {
+    const withoutField = computeRequestHash({ model: 'x', max_tokens: 1 });
+    const withUndefinedField = computeRequestHash({ model: 'x', max_tokens: 1, tools: undefined, toolChoice: undefined });
+    expect(withoutField).toBe(withUndefinedField);
+  });
+
+  it('T10.1/D1: adding tools changes the hash', () => {
+    const without = computeRequestHash({ model: 'x', max_tokens: 1 });
+    const withTools = computeRequestHash({ model: 'x', max_tokens: 1, tools: [{ name: 'get_hint' }] });
+    expect(without).not.toBe(withTools);
+  });
 });
 
 describe('createInMemoryFixtureStore', () => {

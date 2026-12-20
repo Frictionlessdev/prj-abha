@@ -17,6 +17,14 @@ export interface AgentLimits {
   maxSteps: number;
   maxInrPaise: number;
   timeoutMs: number;
+  /**
+   * T10.1/D5: max bytes of one tool result before the harness truncates it
+   * with an explicit `[truncated: N of M bytes]` note (PRD §6A.5 item 3).
+   * 8KB is a founder-approved PoC default (not PRD-stated) - generous
+   * enough for a real NCERT search/glossary result, bounded enough that one
+   * oversized tool result can't blow out a prompt's cached-prefix economics.
+   */
+  maxToolResultBytes: number;
   /** Whether maxSteps/timeoutMs are PRD-confirmed or a founder-approved PoC default. */
   source: 'prd-confirmed' | 'poc-default';
 }
@@ -26,24 +34,28 @@ export const AGENT_LIMITS = {
     maxSteps: 3, // "<= 3 tool rounds" - CLAUDE.md agent table
     maxInrPaise: AGENT_RUN_BUDGET_PAISE.A1,
     timeoutMs: 12_000,
+    maxToolResultBytes: 8192,
     source: 'poc-default',
   },
   A2: {
     maxSteps: 12, // "<= 12 steps" - CLAUDE.md agent table
     maxInrPaise: AGENT_RUN_BUDGET_PAISE.A2,
     timeoutMs: 90_000,
+    maxToolResultBytes: 8192,
     source: 'poc-default',
   },
   A3: {
     maxSteps: 3,
     maxInrPaise: AGENT_RUN_BUDGET_PAISE.A3,
     timeoutMs: 8_000,
+    maxToolResultBytes: 8192,
     source: 'poc-default',
   },
   A4: {
     maxSteps: 6,
     maxInrPaise: AGENT_RUN_BUDGET_PAISE.A4,
     timeoutMs: 45_000,
+    maxToolResultBytes: 8192,
     source: 'poc-default',
   },
 } as const satisfies Record<'A1' | 'A2' | 'A3' | 'A4', AgentLimits>;

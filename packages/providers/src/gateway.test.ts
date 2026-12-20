@@ -59,6 +59,8 @@ async function hashFor(req: LlmRequest): Promise<string> {
     system: req.system,
     messages: req.messages,
     outputSchema: req.outputSchema ? toOutputFormatSchema(req.outputSchema) : undefined,
+    tools: req.tools,
+    toolChoice: req.toolChoice,
     effort: req.effort,
     maxTokens: req.maxTokens,
   });
@@ -84,6 +86,29 @@ describe('createLlmGateway - complete() in replay mode', () => {
     expect(result).toMatchObject({ ok: false, kind: 'replay_miss' });
     expect(ledger.records).toHaveLength(1);
     expect(ledger.records[0]).toMatchObject({ ok: false });
+  });
+
+  it('T10.1: surfaces tool_use blocks via content, for a tool-calling caller to read', async () => {
+    const req = baseRequest({ tools: [{ name: 'get_hint', description: 'Get a hint', inputSchema: { type: 'object' } }] });
+    const hash = await hashFor(req);
+    const { gateway } = makeGateway({
+      fixtures: {
+        [hash]: {
+          kind: 'complete',
+          outputText: '',
+          model: MODEL_IDS.mid,
+          stopReason: 'tool_use',
+          usage: usageFixture(),
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'get_hint', input: { level: 1 } }],
+        },
+      },
+    });
+    const result = await gateway.complete(req);
+    expect(result).toMatchObject({
+      ok: true,
+      stopReason: 'tool_use',
+      content: [{ type: 'tool_use', id: 'toolu_1', name: 'get_hint', input: { level: 1 } }],
+    });
   });
 
   it('returns refusal without exposing any data, content never read', async () => {

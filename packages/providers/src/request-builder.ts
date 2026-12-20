@@ -33,6 +33,17 @@ export function buildMessageParams(req: LlmRequest, opts: RequestBuilderOptions)
     return { ok: false, message: 'assistant prefill is not supported on these models (PRD §8.3)' };
   }
 
+  // T10.1/D1: a tool loop and a single structured-output call are different
+  // request shapes - mutually exclusive, not layered.
+  if (req.tools && req.outputSchema) {
+    return { ok: false, message: 'tools and outputSchema are mutually exclusive on one request' };
+  }
+  // Defence in depth beyond the type: `LlmToolChoice` can only type-check as
+  // 'auto', but guard against a bypass (e.g. an `as any` cast) reaching here.
+  if (req.toolChoice && req.toolChoice.type !== 'auto') {
+    return { ok: false, message: `toolChoice must be 'auto' - forced tool choice is rejected by the API on Sonnet/Opus (PRD §8.3)` };
+  }
+
   const system = req.system.map((block, i, arr) =>
     i === arr.length - 1 ? { ...block, cache_control: { type: 'ephemeral' as const } } : block,
   );
@@ -45,6 +56,19 @@ export function buildMessageParams(req: LlmRequest, opts: RequestBuilderOptions)
     inference_geo: opts.inferenceGeo,
     stream: false,
   };
+
+  if (req.tools && req.tools.length > 0) {
+    params.tools = req.tools.map((t) => ({
+      name: t.name,
+      description: t.description,
+      input_schema: t.inputSchema as Anthropic.Messages.Tool.InputSchema,
+      strict: true,
+    }));
+    params.tool_choice = {
+      type: 'auto',
+      disable_parallel_tool_use: req.toolChoice?.disableParallelToolUse,
+    };
+  }
 
   if (req.effort) {
     params.thinking = { type: 'adaptive' };

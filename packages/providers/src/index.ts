@@ -1,11 +1,14 @@
 export type {
   BatchHandle,
+  LlmContentBlock,
   LlmFailureKind,
   LlmGateway,
   LlmGatewayContext,
   LlmRequest,
   LlmResult,
   LlmStreamEvent,
+  LlmToolChoice,
+  LlmToolDef,
   LlmUsage,
   ModelTier,
   Purpose,
@@ -13,7 +16,7 @@ export type {
 } from './llm.js';
 export { createLlmGateway, type GatewayDeps } from './gateway.js';
 export { createDrizzleLedgerWriter, createDrizzleSpendReader, createInMemoryLedger, type LedgerWriter, type ProviderCallRecord } from './ledger.js';
-export { type SpendReader } from './budget.js';
+export { estimateCostPaise, estimateInputTokens, type SpendReader } from './budget.js';
 export { createDefaultPiiGuard, type PiiCheckResult, type PiiGuard } from './pii-guard.js';
 export {
   computeRequestHash,

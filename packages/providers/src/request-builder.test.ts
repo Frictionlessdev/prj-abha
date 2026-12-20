@@ -90,3 +90,39 @@ describe('buildMessageParams', () => {
     expect(midWithoutFallbacks.ok && midWithoutFallbacks.request.params.fallbacks).toBeUndefined();
   });
 });
+
+describe('buildMessageParams - tool support (T10.1/D1)', () => {
+  const tools = [{ name: 'get_hint', description: 'Get a hint', inputSchema: { type: 'object', properties: { level: { type: 'number' } } } }];
+
+  it('maps tools to the SDK shape with strict:true and input_schema', () => {
+    const result = buildMessageParams(baseRequest({ tools }), OPTS);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.request.params.tools).toEqual([
+        { name: 'get_hint', description: 'Get a hint', input_schema: tools[0]!.inputSchema, strict: true },
+      ]);
+      expect(result.request.params.tool_choice).toEqual({ type: 'auto', disable_parallel_tool_use: undefined });
+    }
+  });
+
+  it('rejects tools combined with outputSchema - mutually exclusive request shapes', () => {
+    const result = buildMessageParams(baseRequest({ tools, outputSchema: z.object({ x: z.string() }) }), OPTS);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toMatch(/mutually exclusive/);
+  });
+
+  it('rejects a non-auto toolChoice at runtime, defence in depth beyond the type', () => {
+    const result = buildMessageParams(
+      baseRequest({ tools, toolChoice: { type: 'any' } as unknown as LlmRequest['toolChoice'] }),
+      OPTS,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.message).toMatch(/auto/);
+  });
+
+  it('does not set tools/tool_choice at all when no tools are requested', () => {
+    const result = buildMessageParams(baseRequest({}), OPTS);
+    expect(result.ok && result.request.params.tools).toBeUndefined();
+    expect(result.ok && result.request.params.tool_choice).toBeUndefined();
+  });
+});

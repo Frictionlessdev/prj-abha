@@ -8,7 +8,7 @@ import { toOutputFormatSchema } from '@abha/contracts';
 import { computeRequestHash, type FixtureStore, type RecordedComplete } from './record-replay.js';
 import type { LedgerWriter } from './ledger.js';
 import type { PiiGuard } from './pii-guard.js';
-import type { BatchHandle, LlmGateway, LlmGatewayContext, LlmRequest, LlmResult, LlmUsage } from './llm.js';
+import type { BatchHandle, LlmContentBlock, LlmGateway, LlmGatewayContext, LlmRequest, LlmResult, LlmUsage } from './llm.js';
 
 export interface GatewayDeps {
   clientFactory: () => Anthropic;
@@ -25,10 +25,23 @@ export interface GatewayDeps {
 
 /** The subset of `Message`/`BetaMessage` this gateway actually reads - sidesteps their structurally-incompatible `content` unions (tool-use block variants differ between stable and beta). */
 interface MinimalMessageResponse {
-  content: Array<{ type: string; text?: string }>;
+  content: Array<{ type: string; text?: string; id?: string; name?: string; input?: unknown }>;
   model: string;
   stop_reason: string | null;
   usage: Anthropic.Messages.Usage;
+}
+
+/** Narrows a raw response's content blocks to this package's own `LlmContentBlock` union - text and tool_use only, since those are the only block types this gateway's requests can ever produce back (no server tools are configured). */
+function toLlmContentBlocks(content: MinimalMessageResponse['content']): LlmContentBlock[] {
+  const blocks: LlmContentBlock[] = [];
+  for (const b of content) {
+    if (b.type === 'text' && typeof b.text === 'string') {
+      blocks.push({ type: 'text', text: b.text });
+    } else if (b.type === 'tool_use' && typeof b.id === 'string' && typeof b.name === 'string') {
+      blocks.push({ type: 'tool_use', id: b.id, name: b.name, input: b.input });
+    }
+  }
+  return blocks;
 }
 
 /**
@@ -66,6 +79,11 @@ function hashRequest(req: LlmRequest): string {
     system: req.system,
     messages: req.messages,
     outputSchema: req.outputSchema ? toOutputFormatSchema(req.outputSchema) : undefined,
+    // Both undefined on every pre-T10.1 request, and canonicalize() drops
+    // undefined fields - so an old request still hashes byte-identically
+    // and every existing recording still replays (T10.1/D1 requirement).
+    tools: req.tools,
+    toolChoice: req.toolChoice,
     effort: req.effort,
     maxTokens: req.maxTokens,
   });
@@ -183,7 +201,8 @@ export function createLlmGateway(deps: GatewayDeps): { withContext(ctx: LlmGatew
             return result;
           }
           const latencyMs = Date.now() - t0;
-          const outputText = message.content
+          const contentBlocks = toLlmContentBlocks(message.content);
+          const outputText = contentBlocks
             .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
             .map((b) => b.text)
             .join('');
@@ -193,6 +212,7 @@ export function createLlmGateway(deps: GatewayDeps): { withContext(ctx: LlmGatew
             model: message.model,
             stopReason: message.stop_reason,
             usage: mapUsage(message.usage),
+            content: contentBlocks,
           };
           if (deps.providerMode === 'record') {
             await deps.fixtureStore.write(requestHash, outcome);
@@ -224,6 +244,7 @@ export function createLlmGateway(deps: GatewayDeps): { withContext(ctx: LlmGatew
           usage: outcome.usage,
           model: outcome.model,
           stopReason: outcome.stopReason,
+          content: outcome.content,
           ...(preflight.softCapExceeded ? { softCapExceeded: true } : {}),
         };
       }

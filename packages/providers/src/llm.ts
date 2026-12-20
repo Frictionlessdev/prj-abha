@@ -25,12 +25,46 @@ export type ModelTier = 'small' | 'mid' | 'offline';
 
 export type SystemBlock = Anthropic.Messages.TextBlockParam;
 
+/**
+ * T10.1/D1 (founder-approved, 20 Dec): additive tool-calling support, not
+ * part of §8.3's original interface. The SDK's own tool runner
+ * (`client.beta.messages.toolRunner`) would call `@anthropic-ai/sdk`
+ * directly from `packages/agents`, which both violates rule 4 (the eslint
+ * guard from T0.4 would reject it) and would skip budget pre-flight, the
+ * cost ledger, the PII guard and replay on every loop turn - so
+ * `packages/agents` drives a manual loop instead, calling `complete()`
+ * once per model step with `tools` set.
+ */
+export interface LlmToolDef {
+  /** /^[a-zA-Z0-9_-]{1,64}$/ per the API's tool name constraint. */
+  name: string;
+  description: string;
+  /** Plain JSON Schema - this package stays zod-agnostic; packages/agents owns zod->JSON Schema conversion. */
+  inputSchema: Record<string, unknown>;
+}
+
+/**
+ * Only `'auto'` is representable - a forced tool choice (`any`/`tool`) is
+ * rejected by the API on Sonnet 5.5 and Opus 5.5 (PRD §8.3), so there is no
+ * legitimate reason for this gateway to ever send one. `request-builder.ts`
+ * also enforces this at runtime, as defence in depth beyond the type.
+ */
+export type LlmToolChoice = { type: 'auto'; disableParallelToolUse?: boolean };
+
+export type LlmContentBlock =
+  | { type: 'text'; text: string }
+  | { type: 'tool_use'; id: string; name: string; input: unknown }
+  | { type: 'tool_result'; toolUseId: string; content: string; isError?: boolean };
+
 export interface LlmRequest {
   purpose: Purpose;
   tier: ModelTier;
   system: SystemBlock[];
   messages: Anthropic.Messages.MessageParam[];
   outputSchema?: z.ZodType;
+  /** Mutually exclusive with `outputSchema` - a tool loop and a single structured-output call are different request shapes. */
+  tools?: LlmToolDef[];
+  toolChoice?: LlmToolChoice;
   effort?: 'low' | 'medium' | 'high';
   maxTokens: number;
   pseudoId?: string;
@@ -69,6 +103,8 @@ export type LlmResult<T> =
       stopReason: string | null;
       /** Student daily soft cap was crossed, but the call still proceeded (only the hard cap refuses). */
       softCapExceeded?: boolean;
+      /** The structured response content - always populated. `data` stays text/schema-validated for simple callers; a tool-calling caller (packages/agents) reads `content` for `tool_use` blocks instead. */
+      content?: LlmContentBlock[];
     }
   | {
       ok: false;
