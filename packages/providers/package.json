@@ -9,7 +9,8 @@
     "test": "vitest run src",
     "test:int": "vitest run --config vitest.integration.config.ts",
     "test:live": "vitest run --config vitest.live.config.ts",
-    "record-fixtures": "tsx scripts/record-llm-fixtures.ts"
+    "record-fixtures": "tsx scripts/record-llm-fixtures.ts",
+    "demo:live-agent": "tsx scripts/run-agent-demo.ts"
   },
   "dependencies": {
     "@abha/config": "workspace:*",
