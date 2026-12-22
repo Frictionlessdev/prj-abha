@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Same override as packages/db/content-ingest/providers/agents (see any
+    // of their tsconfigs for why): @abha/db's `main` points straight at its
+    // own .ts source with extension-less relative imports under its own
+    // Bundler override - typechecking that transitively under this
+    // package's inherited NodeNext resolution would otherwise fail.
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["src"]
+}

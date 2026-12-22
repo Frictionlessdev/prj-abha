@@ -79,12 +79,13 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 | T1.8 Content-prep agent A5 | Not started |
 | T0.8 Day-1 provider check | Not started — blocked on human task H-07 until 2 Dec |
 | T9.1 Eval runner framework | Not started |
-| T10.1 Agent harness — **critical path, hard deadline 11 Dec (passed)** | **Functionally complete (20 Dec)** — FR-AGT-01 AC1–AC3 pass for real, live-call-verified (a real multi-step tool-calling run against Anthropic, traced to Postgres); D2 cache pricing also resolved for real in the process. See "Currently executing" for the correction history - an earlier same-day "Done" was reverted after a test-design flaw was found live-testing. Commit pending |
+| T10.1 Agent harness — **critical path, hard deadline 11 Dec (passed)** | **Done (21 Dec)** — FR-AGT-01 AC1–AC3 pass for real, live-call-verified (a real multi-step tool-calling run against Anthropic, traced to Postgres); D2 cache pricing also resolved for real in the process. See "Currently executing" for the correction history - an earlier same-day "Done" was reverted after a test-design flaw was found live-testing, fixed, and re-verified. Committed (`843156d`, `e19824c`, `58aec3c`, `8e823f3`), pushed |
 
-### Wave 5
+### Wave 5 (after T10.1)
 
 | Task | Status |
 |---|---|
+| T10.2 `packages/tools`: shared scoped tools | **Done (22 Dec)** — see "Currently executing"; unit (44) + integration (8) tests pass for real against real Postgres (including T1.1's real 189-chunk NCERT data); commit pending |
 | T2.8 Input level monitor | Not started |
 | T0.9 Gateway rate limiter & degrade policy | Not started |
 
@@ -360,7 +361,103 @@ committed and the task re-closed.
 - **Still out of this task's scope** (unchanged, not new gaps): AC4's full
   30-probe red-team set against a live model (T9.5, per D2-of-T10.1's own
   decision list) and `stream()`'s real implementation (T5.2, per D4).
-- **Not yet done**: commit, re-close Plane.
+- **Committed and pushed** (`843156d`, `e19824c`, `58aec3c`), Plane re-closed
+  Done with the full correction history. A fourth commit (`8e823f3`) added a
+  permanent, reusable live-agent demo script
+  (`pnpm --filter @abha/providers demo:live-agent [topic]`) so this same
+  live-run proof can be repeated on demand, not just reconstructed ad hoc.
+
+**T10.2 — packages/tools (shared scoped tools, FR-AGT-01/02/03/04/05's
+shared parts).** Next on the PRD's explicitly protected critical path
+(`T0.1 → T0.2 → T0.4 → T10.1 → T10.2 → T3.2 → ...`). CrewAI PM + Engineering
+Lead planning (same `tools=[]` + continuation pattern as every prior task -
+the Lead hit the familiar flakiness on its first attempt).
+
+- **PM and Lead both independently caught the same real spec conflict**:
+  `get_student_facts(pseudoId, date)` as literally named in §6A.3 breaks
+  rule 12 and this task's own AC2. The Lead also flagged two real undeclared
+  data dependencies (`search_glossary` needs T1.2, `get_pacing` needs T1.6)
+  on top of the one I'd already found myself before planning.
+- **Six founder decisions resolved, all per the Lead's own
+  recommendation**: D1 `get_student_facts` deferred to T6.5 entirely, no-arg
+  signature; D2 `search_glossary` ships now against a stub
+  `GlossarySource`, real source swapped in by T1.2 later; D3 the
+  deterministic checkers (`checkNumeric`/`checkAlgebraic`/`checkMcq`/
+  `checkUnits`) are plain exported functions A3 calls directly, never
+  `AgentTool`s (an `AgentTool` version would let the model supply its own
+  expected answer); D4 `get_section_mastery`/`get_lesson_coverage` built now
+  as typed query functions (no `CREATE VIEW` migration - a Postgres view
+  would need `security_invoker` to not bypass RLS), `get_struggle_clusters`/
+  `get_flags` deferred to T6.5; D5 no tool takes a `date` argument, even
+  where the PRD literally shows one - date comes from `AgentRunContext`
+  like tenant/section/pseudo_id; D6 real tables/real schema, synthetic
+  seeded rows for tests, same precedent as T10.1.
+- **Two more real gaps found and corrected during my own grounding pass**
+  (direct DB queries, not assumed), beyond what the Lead's plan already
+  caught: `concept` has 0 real rows today (T1.3 hasn't run) - same class of
+  gap as the already-flagged pacing/transcript/mastery tables, just missed
+  by the plan; `content_chunk` has no status/approval column at all, so the
+  plan's "approved-only content_chunk filtering" wasn't actually
+  implementable as written - fixed to read all ingested chunks instead
+  (NCERT content was never put behind the same review gate AI-generated
+  concepts are), keeping `list_concepts`' real `status='approved'` filter
+  where that column genuinely exists. Also corrected a wrong ADR citation
+  (ADR-05 is about concept-IDs-as-spine, not an approval gate - the real
+  basis is FR-CUR-02 AC2).
+- **A real pre-existing gap fixed in T10.1's own static check** (D5): its
+  `FORBIDDEN_FIELD_PATTERN` never actually matched a `date` field, despite
+  `AgentTool`'s own doc comment already promising it would. Fixed with a
+  deliberately case-sensitive, word-boundary-anchored pattern
+  (`packages/agents/src/registry.ts`) - a naive case-insensitive
+  `/date/i` would also reject ordinary words like "update"/"validate"/
+  "candidate", all of which end in the literal substring "date" too;
+  confirmed empirically, not assumed.
+- **Several real implementation bugs found and fixed via test-driven
+  discovery**: `get_section_mastery`'s first draft returned one raw row per
+  (student, concept) pair with no aggregation at all - fixed to aggregate
+  by `conceptId` (avg score, student count) across the section, never a raw
+  per-student row, matching A4's actual job (a class-wide insight, not a
+  per-child record). `count(*)::int` cast needed - Postgres returns
+  `bigint`, which `node-postgres` returns as a string, not a JS number;
+  caught by the integration test asserting `toBe(2)`, not `toBe('2')`. The
+  mathjs security hardening (disable `import`/`createUnit` for untrusted
+  expression text) first tried disabling `parse` too, which turned out to
+  break `symbolicEqual` itself (it calls `parse` internally) - confirmed by
+  actually running it. `get_lesson_coverage`'s first draft joined `chapter`
+  on `subjectId` alone with no unique key to `lesson`, producing a fan-out
+  (every chapter of that subject per lesson) - `lesson` has no `chapterId`
+  of its own at all, so this was simplified to report `lesson.status`
+  (which already distinguishes not-yet-extracted from extracted/reviewed)
+  rather than reaching into the still-empty `lesson_extraction.payload`.
+- **44 unit tests**: every tool's input schema (strict, bounds, cross-field
+  refinements where JSON Schema can't express them), `buildNcertQuery`'s
+  parameterisation (a SQL-injection-shaped string is proven to only ever
+  appear as a bound parameter, never in the literal SQL text sent to
+  Postgres), the checkers (equivalence/non-equivalence/malformed-input for
+  all four), the mathjs sandboxing (`import`/`createUnit` actually throw;
+  ordinary evaluation/parsing/`symbolicEqual`/`unit` still work), and the
+  static AC2 check over all 7 tools (extended from T10.1's own
+  `findForbiddenArgs`).
+- **8 integration tests against real, RLS-protected Postgres**: `search_ncert`
+  against T1.1's real 189-chunk Science data (a real query for "density"
+  finds real chapter 9 content); a cross-tenant isolation test per
+  RLS-scoped tool (`get_pacing`, `get_transcript_window`,
+  `get_section_mastery`, `get_lesson_coverage` - two independently-seeded
+  schools, each only ever sees its own data); `list_concepts` explicitly
+  proven to return the *same* global data regardless of which school's
+  context calls it (correct behaviour for a table with no `school_id`, not
+  a gap); an untrusted-looking transcript segment (`system: ... <script>`)
+  proven to come back sanitised (FR-AGT-01 AC4).
+- **Full regression, all genuinely green**: `pnpm verify` - 379/379 unit
+  tests across 57 files, lint/typecheck (now including `@abha/tools`)/
+  `check-model-ids` all clean. `pnpm test:db` - 40/40 integration tests
+  (23 `@abha/db` + 6 `@abha/providers` + 3 `@abha/agents` + 8
+  `@abha/tools`).
+- **Not yet done**: commit, Plane comment. `get_student_facts`/
+  `get_struggle_clusters`/`get_flags` (T6.5), the real `GlossarySource`
+  (T1.2), and wiring any of these tools into an actual agent (T3.2/T5.11/
+  T5.12/T6.5) are explicitly out of this task's scope per the approved
+  plan, not silently skipped gaps.
 
 ## T1.1 — completed (archived log)
 

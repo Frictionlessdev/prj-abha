@@ -29,6 +29,16 @@ describe('findForbiddenArgs', () => {
     const schema = z.object({ tenantId: z.string(), sectionId: z.string(), rollNumber: z.string() });
     expect(findForbiddenArgs(toOutputFormatSchema(schema)).sort()).toEqual(['rollNumber', 'sectionId', 'tenantId']);
   });
+
+  it('T10.2/D5: matches a date field - exact, camelCase-suffixed, and snake_case-suffixed', () => {
+    const schema = z.object({ date: z.string(), fromDate: z.string(), to_date: z.string() });
+    expect(findForbiddenArgs(toOutputFormatSchema(schema)).sort()).toEqual(['date', 'fromDate', 'to_date'].sort());
+  });
+
+  it('T10.2/D5: does not false-positive on ordinary words ending in the substring "date"', () => {
+    const schema = z.object({ update: z.boolean(), validate: z.boolean(), candidate: z.string() });
+    expect(findForbiddenArgs(toOutputFormatSchema(schema))).toEqual([]);
+  });
 });
 
 describe('defineTool', () => {

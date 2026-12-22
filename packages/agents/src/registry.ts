@@ -14,6 +14,20 @@ const TOOL_NAME_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 const FORBIDDEN_FIELD_PATTERN = /student|pseudo|school|tenant|section|user[-_]?id|roll/i;
 
 /**
+ * T10.2/D5: rule 12 also names `date` as scoped-binding-only ("pseudo_id,
+ * section and date from the run context"), and this file's own `AgentTool`
+ * doc comment already promised it ("must not contain student/tenant/
+ * section/date identifiers") - but no pattern ever actually checked for it
+ * until now. Deliberately case-sensitive and anchored to a camelCase/
+ * snake_case word boundary (exact "date", or "...Date"/"..._date" at the
+ * end of a field name) rather than a bare case-insensitive substring: a
+ * naive `/date/i` would also reject ordinary words like "update",
+ * "validate" or "candidate", which all end in the literal substring
+ * "date" too.
+ */
+const FORBIDDEN_DATE_FIELD_PATTERN = /^date$|[a-z0-9]Date$|_date$/;
+
+/**
  * Walks a JSON Schema (objects, arrays, anyOf/oneOf/allOf) recursively and
  * returns the dotted path of every property name matching the forbidden
  * pattern. Operates on JSON Schema rather than zod's own internals - much
@@ -30,7 +44,7 @@ export function findForbiddenArgs(jsonSchema: unknown, path = ''): string[] {
     if (obj.properties && typeof obj.properties === 'object') {
       for (const [key, value] of Object.entries(obj.properties as Record<string, unknown>)) {
         const fieldPath = currentPath ? `${currentPath}.${key}` : key;
-        if (FORBIDDEN_FIELD_PATTERN.test(key)) found.push(fieldPath);
+        if (FORBIDDEN_FIELD_PATTERN.test(key) || FORBIDDEN_DATE_FIELD_PATTERN.test(key)) found.push(fieldPath);
         walk(value, fieldPath);
       }
     }
