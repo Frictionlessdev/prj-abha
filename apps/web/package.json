@@ -1,0 +1,31 @@
+{
+  "name": "@abha/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run src",
+    "dev": "next dev -p ${WEB_PORT:-3000}",
+    "build": "next build",
+    "start": "next start -p ${WEB_PORT:-3000}",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@abha/contracts": "workspace:*",
+    "next": "15.5.31",
+    "next-intl": "^4.17.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/jest-dom": "^8.0.0",
+    "jsdom": "^31.3.0",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^4.3.5"
+  }
+}

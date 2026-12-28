@@ -13,6 +13,12 @@ export default tseslint.config(
       '**/coverage/**',
       '**/.venv/**',
       'tooling/**',
+      // T0.6: Next.js build output and its generated ambient types - machine
+      // -generated, never hand-edited, and not ours to satisfy lint rules.
+      '**/.next/**',
+      '**/next-env.d.ts',
+      'apps/web/test-results/**',
+      'apps/web/playwright-report/**',
     ],
   },
   ...tseslint.configs.recommended,

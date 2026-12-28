@@ -63,7 +63,7 @@ crew work — nothing to execute, just confirm each is sound before its Story st
 |---|---|
 | T0.4a Mock gateway & fixture providers | Not started |
 | T0.4 LLM provider gateway | **Functionally complete (20 Dec)** — 265/265 unit + 29/29 integration tests pass for real; commit pending (see "Currently executing") |
-| T0.6 Apps skeleton | Not started |
+| T0.6 Apps skeleton | **Functionally complete (28 Dec)** — all 3 apps (`web`/`api`/`worker`) build and run together under a real `pnpm dev`, verified end to end by hand and by 8 Playwright e2e tests. **One half of its Done-when is outstanding and needs the founder**: the real-device PWA install check (`docs/evidence/T0.6-pwa-install.md`, Part 2). See "Currently executing" |
 | T5.1 Tutor policy prompt + builder (fixture-first) | Not started |
 | T1.1 NCERT PDF ingestion | Science done, Maths deferred by founder decision (see log below) |
 
@@ -458,6 +458,88 @@ the Lead hit the familiar flakiness on its first attempt).
   (T1.2), and wiring any of these tools into an actual agent (T3.2/T5.11/
   T5.12/T6.5) are explicitly out of this task's scope per the approved
   plan, not silently skipped gaps.
+
+**T0.6 — apps skeleton (`web`/`api`/`worker`).** Chosen over T3.2 after a
+real dependency check: the PRD's own simplified critical-path string
+(`... → T10.1 → T10.2 → T3.2 → ...`) skips the fact that T3.2 needs T2.4,
+which needs T2.3, which needs **T0.6** - never started. T0.6 is also the
+single highest-leverage unblocker left (T0.7, T1.4, T2.1/2.2/2.7, T5.3,
+T7.1 all list it). CrewAI PM + Engineering Lead planning (same `tools=[]` +
+continuation mitigation as every prior task).
+
+- **PM research found real, current facts rather than assuming**: pg-boss's
+  `schedule()` needs an explicit `tz` or crons run in UTC (§8.2's IST crons
+  would silently be wrong); Next's App Router can generate the web manifest
+  itself; `fastify-type-provider-zod` + `@fastify/swagger` is the real
+  route to "OpenAPI generated from zod" (§6.3). The PM also independently
+  flagged the same Done-when/task-order conflict D2 resolves.
+- **Eight founder decisions resolved**: D1 auth split into a permanent
+  route-guard half (signed httpOnly cookie, `requireRole`) and a
+  throwaway identity half (`POST /dev/session`, DEMO_MODE-only) so T7.1
+  replaces only the latter; D2 T0.6's Done-when is met against a real
+  production build (automated, in CI) plus a one-time real-device check,
+  with the "HTTPS from Mumbai staging" half left to G1/T0.7 (which depends
+  on T0.6, so holding T0.6 open for it would deadlock); D3 a real
+  `system.heartbeat` job on a real IST cron, proven by a real send→work
+  round trip *and* a cross-app `/health` read; D4 OpenAPI generated from
+  the real zod schemas; D5 role comes from the session cookie via `GET
+  /me`, never a `?role=` param; D5a `school_admin` maps to the teacher
+  layout for now; D6 i18n scope limited to the shell's own ~8 strings;
+  and a hand-written service worker over next-pwa (unmaintained) or
+  Serwist (more than this shell needs).
+- **A real blocker found and resolved before implementation**: the Lead's
+  OpenAPI library needs zod ≥4.2, but this monorepo pinned zod to exactly
+  `4.0.0` in four packages. Verified directly rather than discovering it
+  mid-build; founder approved a repo-wide bump to `4.6.7`, done first and
+  regression-checked on its own before anything else was written.
+- **Real bugs found by actually running the apps, not just testing them**:
+  (1) Next's webpack can't resolve the `.js`→`.ts` extension mapping every
+  `packages/*` workspace package depends on - fixed with an
+  `extensionAlias` in `next.config.ts` rather than making those packages
+  drop a convention they genuinely need for tsx/vitest's real Node ESM
+  loader. (2) `next dev` reads a bare `PORT`, and `PORT` here belongs to
+  apps/api - so `pnpm dev` started both on 3001 and the web app died with
+  `EADDRINUSE`; fixed by making web's port explicit (`-p
+  ${WEB_PORT:-3000}`). (3) The CDP installability field is
+  `installabilityErrors`, not `errors` - caught by writing a throwaway
+  probe script against real Chrome instead of trusting the field name.
+  (4) Playwright's service-worker check raced its own registration
+  (`activating`, not `activated`) - fixed to wait on the real
+  `statechange` event.
+- **Cross-suite contamination found and fixed honestly**: apps/api's
+  `/health` test asserted `lastHeartbeat: null` "before any worker has
+  run", but apps/worker's own suite shares the same dev Postgres and
+  leaves a real completed heartbeat behind. Rather than delete or weaken
+  the proof, the *shape* is asserted here and the *population* is proven
+  where it actually belongs - in the worker's own cross-app test.
+- **419 unit + 57 integration + 8 Playwright e2e tests, all green.** New
+  this task: `@abha/contracts` app schemas (11), apps/api env/guard/
+  resolver/SSE (16), apps/worker env/schedule/heartbeat (7), apps/web
+  session + both switchers (6); apps/api integration (13: health, the
+  full session cookie lifecycle incl. a tampered cookie, request-id echo,
+  rate limiting, OpenAPI generated from real zod schemas, Swagger UI
+  mounted outside production and 404 in it, SSE framing, and both
+  DEMO_MODE-only routes 404-ing when it's off); apps/worker integration
+  (4: tz stored as `Asia/Kolkata`, a real send→work round trip, the
+  cross-app `/health` proof, graceful stop); Playwright e2e (8: en/hi
+  landing, unauthenticated guard, demo role switching, D5a's
+  school_admin→teacher mapping, manifest validity, service-worker
+  activation, zero Chrome installability errors, offline fallback).
+- **Verified by hand, not just by tests**: ran all three apps together
+  under the real `pnpm dev` and walked the full path - web's same-origin
+  `/api/*` rewrite → apps/api issues a session cookie → a guarded role
+  page renders for the right role, redirects for the wrong one, in both
+  en and hi - with the worker's live heartbeat visible through `/health`
+  the whole time.
+- **`pnpm dev` is a real command now**, which is exactly what T0.1/Q4's
+  placeholder was waiting for; its T0.1-era test was updated to assert the
+  real behaviour instead of the placeholder.
+- **Still outstanding (founder)**: the real-device PWA install check -
+  `docs/evidence/T0.6-pwa-install.md` Part 2 has the exact steps and a
+  table to fill in. It needs a physical ₹6-10k Android phone and a
+  temporary HTTPS tunnel; it cannot be automated or faked, and T0.6's
+  Done-when is not fully met until it's recorded.
+- **Not yet done**: commit, Plane comment.
 
 ## T1.1 — completed (archived log)
 

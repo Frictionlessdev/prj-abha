@@ -109,6 +109,64 @@ jobs:
           git diff --exit-code -- packages/db/migrations || \
             (echo "::error::drizzle-kit generate produced a diff - commit the migration." && exit 1)
 
+  web-e2e:
+    name: web-e2e
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: abha
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d abha"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres@localhost:5432/abha
+      SESSION_SECRET: ci-session-secret-0123456789abcdef
+      DEMO_MODE: 'true'
+      API_URL: http://localhost:3001
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable corepack (pnpm version from packageManager)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm i --frozen-lockfile
+
+      - name: Migrate
+        run: pnpm db:migrate
+
+      - name: Install Playwright chromium (+ system deps)
+        run: pnpm --filter @abha/web exec playwright install --with-deps chromium
+
+      - name: Start apps/api in the background (the e2e suite needs a real session API)
+        run: |
+          pnpm --filter @abha/api dev &
+          npx wait-on http://localhost:3001/health --timeout 60000
+
+      - name: Run Playwright e2e (T0.6/D2 - PWA installability + role/locale flows)
+        run: pnpm --filter @abha/web e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report/
+          retention-days: 7
+
   llm-live-smoke:
     name: llm-live-smoke
     # T0.4: workflow_dispatch only, never on PRs or ordinary pushes - a real

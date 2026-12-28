@@ -67,6 +67,36 @@ psql postgres://postgres:postgres@postgres:5432/abha
 psql postgres://postgres:postgres@localhost:5432/abha
 ```
 
+## Running the apps (T0.6)
+
+```sh
+pnpm dev     # all three apps together: web :3000, api :3001, worker (no HTTP)
+```
+
+Both ports are bound to `127.0.0.1` on the host, so `http://localhost:3000`
+works from your browser. The web app proxies `/api/*` to the API so the
+session cookie stays same-origin.
+
+`SESSION_SECRET` has a dev-only fallback in `docker-compose.yml`, so
+`pnpm dev` works out of the box; any real environment must set its own
+(the API refuses anything shorter than 16 characters).
+
+**Ports:** `apps/api` reads the bare `PORT` env var; `apps/web` must always
+be started with an explicit `-p` (its package scripts already do, via
+`WEB_PORT`, default 3000). Without that, Next would also pick up `PORT` and
+both apps would fight over the same port.
+
+### End-to-end tests
+
+```sh
+pnpm --filter @abha/api dev          # in one shell - the e2e suite needs a real API
+pnpm --filter @abha/web e2e          # builds, starts, and drives a real Chromium
+```
+
+Chromium and its system libraries are baked into the image, so this works
+with no extra setup. If you ever see a `libnspr4.so`-style missing-library
+error, the image predates that change — rebuild the container.
+
 ## Troubleshooting
 
 **Invalid or missing AWS access key** — `pnpm s3:check` fails with an

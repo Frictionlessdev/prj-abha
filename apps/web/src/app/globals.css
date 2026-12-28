@@ -1,0 +1,11 @@
+@import 'tailwindcss';
+
+/* NFR-A11Y-01: base font >= 16px, every interactive element >= 44px (Tailwind's `11` spacing step = 2.75rem = 44px). */
+html {
+  font-size: 16px;
+}
+
+@utility tap-target {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}

@@ -1,0 +1,23 @@
+{
+  "name": "@abha/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run src",
+    "test:int": "vitest run --config vitest.integration.config.ts",
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@abha/db": "workspace:*",
+    "drizzle-orm": "^0.38.0",
+    "pg-boss": "^12.43.0",
+    "pino": "^10.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "pino-pretty": "^13.2.0"
+  }
+}

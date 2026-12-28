@@ -36,12 +36,18 @@ describe('repo config guard (T0.1)', () => {
     expect(verify).not.toMatch(/;|\|\|/);
   });
 
-  it.each(['e2e', 'eval', 'demo:reset', 'dev'])(
+  it.each(['e2e', 'eval', 'demo:reset'])(
     'placeholder "%s" routes through scripts/placeholder.ts with its own name (D4/Q4)',
     (name) => {
       expect(scripts[name]).toBe(`tsx scripts/placeholder.ts ${name}`);
     },
   );
+
+  it('dev is a real command now that T0.6 built apps/api, apps/worker and apps/web (was a placeholder from T0.1/Q4)', () => {
+    expect(scripts.dev).toContain('pnpm --filter @abha/api dev');
+    expect(scripts.dev).toContain('pnpm --filter @abha/worker dev');
+    expect(scripts.dev).toContain('pnpm --filter @abha/web dev');
+  });
 
   it('db:migrate and db:seed are real commands now that T0.2 implemented packages/db', () => {
     expect(scripts['db:migrate']).toBe('pnpm --filter @abha/db migrate');
@@ -76,9 +82,19 @@ describe('repo config guard (T0.1)', () => {
       DEMO_MODE: '0',
       PROVIDER_MODE: 'replay',
       ALLOW_OVERSPEND: '0',
+      // T0.6 (apps/api, apps/web)
+      PORT: '3001',
+      SESSION_SECRET: '',
+      API_URL: 'http://localhost:3001',
+      // T0.4 (optional - live/record provider modes only)
+      ANTHROPIC_API_KEY: '',
     });
     // placeholders only - never a real-looking key value or a session token
     expect(read('.env.example')).not.toMatch(/AWS_SESSION_TOKEN|AKIA[0-9A-Z]{16}/);
+    // every secret-shaped key must be left EMPTY here, never pre-filled
+    for (const key of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'SESSION_SECRET', 'ANTHROPIC_API_KEY']) {
+      expect(entries[key], `${key} must be an empty placeholder in .env.example`).toBe('');
+    }
   });
 
   it('docker-compose.yml has postgres + app and no MinIO (D2/D7/D8)', () => {

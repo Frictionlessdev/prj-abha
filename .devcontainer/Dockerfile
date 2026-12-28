@@ -30,4 +30,19 @@ RUN set -eux; \
 # pnpm via corepack; exact version comes from package.json "packageManager"
 RUN corepack enable && corepack install --global pnpm@12.28.0
 
+# T0.6: Chromium + its system libs for apps/web's Playwright e2e suite
+# (`pnpm --filter @abha/web e2e`). The system libs need root; the browser
+# binary itself must land in the `node` user's own ~/.cache/ms-playwright,
+# since that's the user the tests run as - hence the split either side of
+# USER node below.
+# Keep PLAYWRIGHT_VERSION in sync with apps/web's "@playwright/test"
+# devDependency: a mismatch makes Playwright re-download the browser at
+# runtime instead of using the baked-in one.
+ENV PLAYWRIGHT_VERSION=1.66.1
+RUN npx -y "playwright@${PLAYWRIGHT_VERSION}" install-deps chromium \
+    && rm -rf /var/lib/apt/lists/* /root/.npm
+
 USER node
+
+RUN npx -y "playwright@${PLAYWRIGHT_VERSION}" install chromium \
+    && rm -rf /home/node/.npm

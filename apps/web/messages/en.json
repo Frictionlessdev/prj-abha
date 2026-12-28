@@ -1,0 +1,28 @@
+{
+  "app": {
+    "name": "Abha"
+  },
+  "landing": {
+    "title": "Abha",
+    "subtitle": "Your Grade 8 tutor, ready after school."
+  },
+  "roles": {
+    "student": "Student",
+    "parent": "Parent",
+    "teacher": "Teacher",
+    "operator": "Operator"
+  },
+  "localeSwitcher": {
+    "label": "Language"
+  },
+  "roleSwitcher": {
+    "label": "Demo role"
+  },
+  "installHint": {
+    "text": "Install Abha for quick access and offline support."
+  },
+  "offline": {
+    "title": "You're offline",
+    "body": "Check your connection and try again."
+  }
+}

@@ -36,6 +36,10 @@ services:
     ports:
       # `pnpm smoke` - ad-hoc health page, not a Sprint 1 port reservation.
       - "127.0.0.1:4000:4000"
+      # T0.6: `pnpm dev` runs apps/web (3000) and apps/api (3001). apps/worker
+      # serves no HTTP, so it needs no port.
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3001:3001"
     environment:
       AWS_REGION: ${AWS_REGION:-ap-south-1}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
@@ -48,6 +52,13 @@ services:
       # loaded via @abha/config's loadEnv(), so it's optional and unset by
       # default (empty string, matching the AWS keys above).
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # T0.6 (apps/api, apps/web). SESSION_SECRET has a dev-only fallback so
+      # `pnpm dev` works out of the box; a real environment must set its own
+      # (apps/api refuses anything under 16 chars).
+      PORT: ${PORT:-3001}
+      SESSION_SECRET: ${SESSION_SECRET:-dev-only-session-secret-change-me}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      API_URL: ${API_URL:-http://localhost:3001}
     depends_on:
       postgres:
         condition: service_healthy

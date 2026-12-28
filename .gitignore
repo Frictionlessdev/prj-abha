@@ -9,6 +9,14 @@ dist/
 plane-backup
 semantic-review/2026-12-13-120936-review.md
 
+# T0.6: apps/web (Next.js) build output; Playwright's own run artifacts.
+.next/
+next-env.d.ts
+*.tsbuildinfo
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/blob-report/
+
 # content/ncert (T1.1, PRD repo layout): source PDFs are gitignored, the
 # manifest describing them is not.
 content/ncert/**/*.pdf
